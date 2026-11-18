@@ -6,9 +6,9 @@ import SQLite3
 import CSQLite3
 #endif
 
-public extension Notification.Name {
+extension Notification.Name {
     /// The existing Workspaces index finished committing a complete local snapshot.
-    static let codexWorkspaceUsageIndexDidChange = Notification.Name("codexWorkspaceUsageIndexDidChange")
+    public static let codexWorkspaceUsageIndexDidChange = Notification.Name("codexWorkspaceUsageIndexDidChange")
 }
 
 // swiftlint:disable type_body_length
