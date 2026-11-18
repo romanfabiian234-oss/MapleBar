@@ -46,6 +46,19 @@ struct GitWorktreeMonitorTests {
     }
 
     @Test
+    func `nested untracked paths are shown as files instead of directory placeholders`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("new/deep/draft.swift")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "draft".write(to: file, atomically: true, encoding: .utf8)
+
+        let snapshot = try GitWorktreeReader().snapshot(at: root.path)
+        #expect(snapshot.files.map(\.path) == ["new/deep/draft.swift"])
+        #expect(snapshot.files[0].isUntracked)
+    }
+
+    @Test
     func `diff rejects paths that escape the selected worktree`() throws {
         let root = try self.makeRepository()
         defer { try? FileManager.default.removeItem(at: root) }
