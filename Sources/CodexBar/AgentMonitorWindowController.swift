@@ -75,12 +75,18 @@ final class AgentMonitorModel {
                 try GitWorktreeReader().snapshot(at: directory)
             }.value
             guard self.directory == directory else { return }
-            let previousRoot = self.snapshot?.root
+            let previous = self.snapshot
             self.snapshot = current
             self.errorMessage = nil
-            if previousRoot != current.root || !current.files.contains(where: { $0.path == self.selectedFile }) {
+            if previous?.root != current.root ||
+                !current.files.contains(where: { $0.path == self.selectedFile })
+            {
                 self.selectedFile = nil
                 self.diffText = ""
+            } else if previous != current, let selectedFile = self.selectedFile,
+                      let file = current.files.first(where: { $0.path == selectedFile })
+            {
+                self.selectFile(file)
             }
         } catch {
             guard self.directory == directory else { return }
