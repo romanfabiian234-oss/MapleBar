@@ -8,7 +8,7 @@ struct AgentMonitorActivityView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Действия Codex")
+                Text("Действия агента")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Обновить") { self.model.reload() }
