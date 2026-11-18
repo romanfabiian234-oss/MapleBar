@@ -17,6 +17,8 @@ struct AgentMonitorActivityView: View {
             }
             .padding(12)
             Divider()
+            self.usageSummary
+            Divider()
 
             if self.model.isLoading {
                 ProgressView("Чтение журнала…")
@@ -67,6 +69,73 @@ struct AgentMonitorActivityView: View {
             .font(.caption2)
             .foregroundStyle(.secondary)
             .padding(10)
+        }
+    }
+
+    private var usageSummary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let usage = self.model.sessionUsage {
+                HStack(alignment: .top, spacing: 14) {
+                    self.metric(
+                        "Токены",
+                        value: CodexWorkspacesInspectorPresentation.projection
+                            .displayedTokens(for: usage.totals)?.formatted() ?? "—")
+                    self.metric("Стоимость (оценка)", value: self.estimatedCost(for: usage.costEstimate))
+                    self.metric("Модель", value: usage.topModel ?? "—")
+                }
+                if self.model.usageIsPartial || usage.hasUnknownCost {
+                    Text("Неполные данные")
+                        .foregroundStyle(.secondary)
+                        .font(.caption2)
+                }
+                if let date = self.model.usageSnapshotAt {
+                    HStack(spacing: 5) {
+                        Text("Кеш от \(date.formatted(date: .abbreviated, time: .shortened))")
+                        if let days = self.model.usageHistoryDays {
+                            Text("· \(days) дн.")
+                        }
+                        Text("· не в реальном времени")
+                    }
+                    .foregroundStyle(.secondary)
+                    .font(.caption2)
+                }
+            } else if self.model.isUsageLoading {
+                ProgressView("Чтение кеша расходов…")
+                    .controlSize(.small)
+            } else {
+                Text("Нет кешированных расходов для этой сессии. Откройте отчёт и обновите панель.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+    }
+
+    private func metric(_ label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func estimatedCost(for estimate: CodexLocalCostEstimate) -> String {
+        switch CodexWorkspacesCost(
+            estimate: CodexWorkspacesInspectorPresentation.projection.displayedCost(for: estimate))
+        {
+        case let .known(value):
+            return value.formatted(.currency(code: "USD"))
+        case let .partial(knownUSD):
+            return "≥ " + knownUSD.formatted(.currency(code: "USD"))
+        case .unavailable, .hidden:
+            return "—"
         }
     }
 
