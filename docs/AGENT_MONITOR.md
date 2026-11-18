@@ -8,9 +8,9 @@ This fork adds a small, read-only macOS Agent Monitor as a separate window. Open
 - Shows changed files as a nested, expandable folder tree with Git status and staged/unstaged added/removed line counts.
 - Select a file to preview the bounded Git diff in the expanded window; use the expand/collapse control to switch between compact (540×480) and detailed (1170×700) layouts.
 - Shows a small hover summary of current Git changes.
-- **Tokens and expenses…** opens the **existing Codex Workspaces** window with the existing estimates; it does **not** calculate an additional charge or duplicate the token index.
-- Polls read-only Git state every three seconds **only while the monitor window is open**, and runs Git off the main actor. The monitor stops polling when the window closes. Git stdout is bounded.
-- Untracked file contents are not automatically displayed; no code is edited, committed, staged or uploaded.
+- **Cost report…** opens the **existing Codex Workspaces** window with its existing estimates; it does **not** calculate an additional charge or duplicate the token index.
+- Uses recursive macOS FSEvents while the monitor window is open; bursts are coalesced, and a 30-second fallback check handles missed or unavailable events. Git runs off the main actor with bounded output. The watcher and refresh task stop on window close.
+- An untracked file's bounded Git diff is shown **only when selected**. Symbolic links and paths outside the repository are rejected; nothing is edited, staged, committed or uploaded.
 
 ## Attribution and accuracy
 **Git cannot prove which agent made an edit.** File changes are labelled as workspace changes, not as actions by any specific agent. Per-agent real-time token usage depends on provider/session telemetry; do not infer it from repository-wide cost estimates. The existing Codex Workspaces view provides historical estimates with partial-data indicators, not precise real-time billing.
@@ -19,7 +19,7 @@ If session tracking is disabled, you can still use the **Folder…** action. Ses
 
 ## Next steps, not implemented
 - Structured, authenticated per-agent event adapters and reliable attribution across concurrent processes.
-- FSEvents-based change notifications and explicit performance profiling on macOS; the current three-second polling is near-real-time.
+- Verify FSEvents responsiveness and CPU/RAM usage on an actual Mac, including larger repositories, sleep/wake, rapid edits and permissions failures.
 - Independent sandboxed file-monitor permission model and per-file history beyond Git diffs.
 - A fork-specific, signed, notarized release and Sparkle update feed. The repository currently retains the upstream CodexBar application identity/update infrastructure. An automatic installer that silently replaces any existing CodexBar.app would risk overwriting the original app and cannot be safely enabled before fork identity, signing and rollback verification are complete.
 
