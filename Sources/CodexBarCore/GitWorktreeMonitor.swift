@@ -50,10 +50,14 @@ public struct GitWorktreeReader: Sendable {
             ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=normal"],
             at: root)
         let entries = raw.split(separator: 0)
-        let counts = try Self.git(
-            ["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
+        // Keep both stages separate: HEAD may not exist in a newly initialized repository.
+        let unstaged = try Self.git(
+            ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
             at: root)
-        let numstat = Self.parseNumstat(counts)
+        let staged = try Self.git(
+            ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
+            at: root)
+        let numstat = Self.combine(Self.parseNumstat(unstaged), Self.parseNumstat(staged))
         let files = entries.prefix(Self.maxFiles).compactMap { entry -> GitChangedFile? in
             guard entry.count >= 4, entry[entry.startIndex + 2] == 32,
                   let status = String(data: Data(entry.prefix(2)), encoding: .utf8),
@@ -77,9 +81,16 @@ public struct GitWorktreeReader: Sendable {
             return "Untracked file. Git has no diff for it yet. Contents are not read automatically."
         }
         let root = try self.repositoryRoot(at: directory)
-        let output = try Self.git(
-            ["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
+        let unstaged = try Self.git(
+            ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
             at: root, limit: Self.maxDiffOutput)
+        let staged = try Self.git(
+            ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
+            at: root, limit: Self.maxDiffOutput)
+        guard unstaged.count + staged.count <= Self.maxDiffOutput else {
+            throw GitWorktreeError.tooMuchOutput
+        }
+        let output = staged + unstaged
         return String(data: output, encoding: .utf8) ?? "Binary or non-UTF-8 diff."
     }
 
@@ -90,6 +101,17 @@ public struct GitWorktreeReader: Sendable {
             .trimmingCharacters(in: .newlines), !root.isEmpty
         else { throw GitWorktreeError.notRepository }
         return root
+    }
+
+    private static func combine(
+        _ first: [String: (Int, Int)], _ second: [String: (Int, Int)]
+    ) -> [String: (Int, Int)] {
+        var result = first
+        for (path, count) in second {
+            let previous = result[path] ?? (0, 0)
+            result[path] = (previous.0 + count.0, previous.1 + count.1)
+        }
+        return result
     }
 
     private static func parseNumstat(_ data: Data) -> [String: (Int, Int)] {
