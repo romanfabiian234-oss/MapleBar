@@ -8,6 +8,7 @@ import SwiftUI
 @Observable
 final class AgentMonitorModel {
     let sessions: AgentSessionsStore
+    let activity = AgentMonitorActivityModel()
     var directory: String?
     var snapshot: GitWorktreeSnapshot?
     var selectedFile: String?
@@ -51,6 +52,7 @@ final class AgentMonitorModel {
         self.monitoringTask = nil
         self.diffTask?.cancel()
         self.diffTask = nil
+        self.activity.clear()
         self.eventWatcher?.stop()
         self.eventWatcher = nil
         self.refreshRequested = false
@@ -88,6 +90,7 @@ final class AgentMonitorModel {
     func selectDirectory(_ path: String) {
         guard self.directory != path else { return }
         self.directory = path
+        self.activity.clear()
         self.observationVersion += 1
         self.eventWatcher?.stop()
         self.snapshot = nil
@@ -145,8 +148,16 @@ final class AgentMonitorModel {
         }
     }
 
+    func selectSession(_ session: AgentSession) {
+        if let cwd = session.cwd { self.selectDirectory(cwd) }
+        self.selectedFile = nil
+        self.diffText = ""
+        self.activity.select(session)
+    }
+
     func selectFile(_ file: GitChangedFile) {
         guard let root = self.snapshot?.root else { return }
+        self.activity.clear()
         self.selectedFile = file.path
         self.diffText = "Загрузка изменений…"
         self.diffTask?.cancel()
@@ -272,8 +283,14 @@ private struct AgentMonitorView: View {
                     .frame(maxWidth: self.model.isExpanded ? 320 : .infinity)
                 if self.model.isExpanded {
                     Divider()
-                    self.diffPreview
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        if self.model.activity.selectedSession != nil {
+                            AgentMonitorActivityView(model: self.model.activity)
+                        } else {
+                            self.diffPreview
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -308,6 +325,7 @@ private struct AgentMonitorView: View {
                 }
             Button {
                 Task { await self.model.refresh() }
+                self.model.activity.reload()
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
@@ -333,7 +351,8 @@ private struct AgentMonitorView: View {
             List {
                 ForEach(self.model.sessions.localSessions) { session in
                     Button {
-                        if let cwd = session.cwd { self.model.selectDirectory(cwd) }
+                        self.model.selectSession(session)
+                        if !self.model.isExpanded { self.toggleSize() }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
