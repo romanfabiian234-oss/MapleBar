@@ -1,0 +1,139 @@
+import Foundation
+
+/// Read-only, bounded Git observations for a user-selected directory.
+/// Git changes describe the working tree, not which agent made each edit.
+public struct GitChangedFile: Identifiable, Sendable, Equatable {
+    public let path: String
+    public let status: String
+    public let additions: Int?
+    public let deletions: Int?
+
+    public var id: String { self.path }
+    public var isUntracked: Bool { self.status == "??" }
+}
+
+public struct GitWorktreeSnapshot: Sendable, Equatable {
+    public let root: String
+    public let files: [GitChangedFile]
+    public let isTruncated: Bool
+
+    public var additions: Int { self.files.reduce(0) { $0 + ($1.additions ?? 0) } }
+    public var deletions: Int { self.files.reduce(0) { $0 + ($1.deletions ?? 0) } }
+}
+
+public enum GitWorktreeError: Error, LocalizedError {
+    case unavailable
+    case notRepository
+    case tooMuchOutput
+    case invalidPath
+
+    public var errorDescription: String? {
+        switch self {
+        case .unavailable: "Git is unavailable or could not inspect this directory."
+        case .notRepository: "Choose a directory inside a Git repository."
+        case .tooMuchOutput: "Git output exceeded the safe preview limit."
+        case .invalidPath: "The selected file path is invalid."
+        }
+    }
+}
+
+public struct GitWorktreeReader: Sendable {
+    public static let maxFiles = 300
+    private static let maxGitOutput = 1024 * 1024
+    private static let maxDiffOutput = 160 * 1024
+
+    public init() {}
+
+    public func snapshot(at directory: String) throws -> GitWorktreeSnapshot {
+        let root = try self.repositoryRoot(at: directory)
+        let raw = try Self.git(
+            ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=normal"],
+            at: root)
+        let entries = raw.split(separator: 0)
+        let counts = try Self.git(
+            ["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
+            at: root)
+        let numstat = Self.parseNumstat(counts)
+        let files = entries.prefix(Self.maxFiles).compactMap { entry -> GitChangedFile? in
+            guard entry.count >= 4, entry[entry.startIndex + 2] == 32,
+                  let status = String(data: Data(entry.prefix(2)), encoding: .utf8),
+                  let path = String(data: Data(entry.dropFirst(3)), encoding: .utf8),
+                  !path.isEmpty
+            else { return nil }
+            let pair = numstat[path]
+            return GitChangedFile(
+                path: path, status: status, additions: pair?.0, deletions: pair?.1)
+        }
+        return GitWorktreeSnapshot(
+            root: root, files: files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending },
+            isTruncated: entries.count > Self.maxFiles)
+    }
+
+    public func diff(at directory: String, path: String, isUntracked: Bool) throws -> String {
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\0"),
+              !path.split(separator: "/", omittingEmptySubsequences: false).contains("..")
+        else { throw GitWorktreeError.invalidPath }
+        guard !isUntracked else {
+            return "Untracked file. Git has no diff for it yet. Contents are not read automatically."
+        }
+        let root = try self.repositoryRoot(at: directory)
+        let output = try Self.git(
+            ["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
+            at: root, limit: Self.maxDiffOutput)
+        return String(data: output, encoding: .utf8) ?? "Binary or non-UTF-8 diff."
+    }
+
+    private func repositoryRoot(at directory: String) throws -> String {
+        guard !directory.isEmpty else { throw GitWorktreeError.invalidPath }
+        let raw = try Self.git(["rev-parse", "--show-toplevel"], at: directory, limit: 4096)
+        guard let root = String(data: raw, encoding: .utf8)?
+            .trimmingCharacters(in: .newlines), !root.isEmpty
+        else { throw GitWorktreeError.notRepository }
+        return root
+    }
+
+    private static func parseNumstat(_ data: Data) -> [String: (Int, Int)] {
+        var result: [String: (Int, Int)] = [:]
+        for row in data.split(separator: 0) {
+            guard let text = String(data: Data(row), encoding: .utf8) else { continue }
+            let parts = text.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3, let additions = Int(parts[0]), let deletions = Int(parts[1])
+            else { continue } // Binary changes have '-' instead of line counts.
+            result[String(parts[2])] = (additions, deletions)
+        }
+        return result
+    }
+
+    private static func git(_ arguments: [String], at directory: String, limit: Int = maxGitOutput) throws -> Data {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["--no-optional-locks", "-C", directory] + arguments
+        process.standardError = FileHandle.nullDevice
+        let output = Pipe()
+        process.standardOutput = output
+        do {
+            try process.run()
+        } catch {
+            throw GitWorktreeError.unavailable
+        }
+        // Consume only bounded output; do not hold the entire diff in memory.
+        var data = Data()
+        do {
+            while let chunk = try output.fileHandleForReading.read(upToCount: 8192), !chunk.isEmpty {
+                if data.count + chunk.count > limit {
+                    process.terminate()
+                    process.waitUntilExit()
+                    throw GitWorktreeError.tooMuchOutput
+                }
+                data.append(chunk)
+            }
+        } catch {
+            if process.isRunning { process.terminate() }
+            process.waitUntilExit()
+            throw error
+        }
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw GitWorktreeError.notRepository }
+        return data
+    }
+}
