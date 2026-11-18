@@ -12,6 +12,7 @@ final class AgentMonitorActivityModel {
     var operations: [SessionToolOperation] = []
     var sessionUsage: CodexLocalSessionUsage?
     var usageSnapshotAt: Date?
+    var usageHistoryDays: Int?
     var usageIsPartial = false
     var isUsageLoading = false
     var isLoading = false
@@ -68,6 +69,7 @@ final class AgentMonitorActivityModel {
             guard !Task.isCancelled, self.generation == generation else { return }
             self.sessionUsage = snapshot?.session(matchingID: sessionID)
             self.usageSnapshotAt = snapshot?.updatedAt
+            self.usageHistoryDays = snapshot?.historyDays
             self.usageIsPartial = snapshot?.sourceStatus.isPartial ?? false
             self.isUsageLoading = false
         }
@@ -86,6 +88,7 @@ final class AgentMonitorActivityModel {
         self.usageTask = nil
         self.sessionUsage = nil
         self.usageSnapshotAt = nil
+        self.usageHistoryDays = nil
         self.usageIsPartial = false
         self.isUsageLoading = false
         self.selectedSession = nil
