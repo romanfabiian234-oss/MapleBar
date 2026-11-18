@@ -89,10 +89,30 @@ public struct GitWorktreeReader: Sendable {
         guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\0"),
               !path.split(separator: "/", omittingEmptySubsequences: false).contains("..")
         else { throw GitWorktreeError.invalidPath }
-        guard !isUntracked else {
-            return "Untracked file. Git has no diff for it yet. Contents are not read automatically."
-        }
         let root = try self.repositoryRoot(at: directory)
+        if isUntracked {
+            // Preview untracked files only after a direct user selection.
+            // Reject symlinks/escapes and large files before invoking Git.
+            let repository = URL(fileURLWithPath: root, isDirectory: true).resolvingSymlinksInPath()
+            let file = repository.appendingPathComponent(path)
+            let resolved = file.resolvingSymlinksInPath()
+            let prefix = repository.path == "/" ? "/" : repository.path + "/"
+            guard resolved.path.hasPrefix(prefix),
+                  (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+                  attributes[.type] as? FileAttributeType == .typeRegular
+            else { throw GitWorktreeError.invalidPath }
+            let size = (attributes[.size] as? NSNumber)?.uint64Value ?? .max
+            guard size <= UInt64(Self.maxDiffOutput / 2) else {
+                throw GitWorktreeError.tooMuchOutput
+            }
+            let content = try Self.git(
+                ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--", "/dev/null", path],
+                at: root,
+                limit: Self.maxDiffOutput,
+                allowDifferenceExit: true)
+            return String(data: content, encoding: .utf8) ?? "Binary or non-UTF-8 file."
+        }
         let unstaged = try Self.git(
             ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
             at: root,
@@ -138,7 +158,12 @@ public struct GitWorktreeReader: Sendable {
         return result
     }
 
-    private static func git(_ arguments: [String], at directory: String, limit: Int = maxGitOutput) throws -> Data {
+    private static func git(
+        _ arguments: [String],
+        at directory: String,
+        limit: Int = maxGitOutput,
+        allowDifferenceExit: Bool = false) throws -> Data
+    {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", directory] + arguments
@@ -167,7 +192,9 @@ public struct GitWorktreeReader: Sendable {
             throw error
         }
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw GitWorktreeError.notRepository }
+        guard process.terminationStatus == 0 ||
+            (allowDifferenceExit && process.terminationStatus == 1)
+        else { throw GitWorktreeError.notRepository }
         return data
     }
 }

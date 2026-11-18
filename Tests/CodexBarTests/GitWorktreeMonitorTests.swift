@@ -59,6 +59,30 @@ struct GitWorktreeMonitorTests {
     }
 
     @Test
+    func `untracked files have bounded on demand previews`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("draft note.swift")
+        try "alpha\nbeta\n".write(to: file, atomically: true, encoding: .utf8)
+        let diff = try GitWorktreeReader().diff(
+            at: root.path, path: "draft note.swift", isUntracked: true)
+        #expect(diff.contains("+alpha"))
+        #expect(diff.contains("+beta"))
+        #expect(diff.contains("new file mode"))
+    }
+
+    @Test
+    func `untracked preview does not follow symbolic links outside repository`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        #expect(throws: GitWorktreeError.self) {
+            try GitWorktreeReader().diff(at: root.path, path: "link", isUntracked: true)
+        }
+    }
+
+    @Test
     func `diff rejects paths that escape the selected worktree`() throws {
         let root = try self.makeRepository()
         defer { try? FileManager.default.removeItem(at: root) }
