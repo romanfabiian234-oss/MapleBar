@@ -62,11 +62,14 @@ final class AgentMonitorModel {
         }
         self.usageObserverGeneration &+= 1
         self.observeUsageRevision()
+        let generation = self.usageObserverGeneration
         self.indexObserver = NotificationCenter.default.addObserver(
             forName: .codexWorkspaceUsageIndexDidChange, object: nil, queue: nil)
         { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.monitoringTask != nil else { return }
+                guard let self, self.monitoringTask != nil,
+                      self.usageObserverGeneration == generation
+                else { return }
                 self.activity.scheduleCachedUsageReload()
             }
         }
