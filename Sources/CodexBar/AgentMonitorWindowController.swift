@@ -1,0 +1,435 @@
+import AppKit
+import CodexBarCore
+import Observation
+import SwiftUI
+
+/// The monitor is opt-in and observes a Git worktree without changing any files.
+@MainActor
+@Observable
+final class AgentMonitorModel {
+    let sessions: AgentSessionsStore
+    var directory: String?
+    var snapshot: GitWorktreeSnapshot?
+    var selectedFile: String?
+    var diffText = ""
+    var errorMessage: String?
+    var isLoading = false
+    var isExpanded = false
+
+    @ObservationIgnored private var monitoringTask: Task<Void, Never>?
+    @ObservationIgnored private var diffTask: Task<Void, Never>?
+
+    init(sessions: AgentSessionsStore) {
+        self.sessions = sessions
+        self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })?.cwd
+    }
+
+    func start() {
+        self.sessions.refreshOnMenuOpen()
+        guard self.monitoringTask == nil else { return }
+        self.monitoringTask = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                if self.directory == nil {
+                    self.directory = self.sessions.localSessions
+                        .first(where: { $0.state == .active && $0.cwd != nil })?.cwd
+                }
+                await self.refresh()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    func stop() {
+        self.monitoringTask?.cancel()
+        self.monitoringTask = nil
+        self.diffTask?.cancel()
+        self.diffTask = nil
+    }
+
+    func chooseDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Наблюдать"
+        guard panel.runModal() == .OK, let path = panel.url?.path else { return }
+        self.selectDirectory(path)
+    }
+
+    func selectDirectory(_ path: String) {
+        guard self.directory != path else { return }
+        self.directory = path
+        self.snapshot = nil
+        self.selectedFile = nil
+        self.diffText = ""
+        self.errorMessage = nil
+        Task { await self.refresh() }
+    }
+
+    func refresh() async {
+        guard !self.isLoading, let directory = self.directory else { return }
+        self.isLoading = true
+        defer { self.isLoading = false }
+        do {
+            let current = try await Task.detached(priority: .utility) {
+                try GitWorktreeReader().snapshot(at: directory)
+            }.value
+            guard self.directory == directory else { return }
+            let previousRoot = self.snapshot?.root
+            self.snapshot = current
+            self.errorMessage = nil
+            if previousRoot != current.root || !current.files.contains(where: { $0.path == self.selectedFile }) {
+                self.selectedFile = nil
+                self.diffText = ""
+            }
+        } catch {
+            guard self.directory == directory else { return }
+            self.errorMessage = error.localizedDescription
+            self.snapshot = nil
+            self.selectedFile = nil
+            self.diffText = ""
+        }
+    }
+
+    func selectFile(_ file: GitChangedFile) {
+        guard let root = self.snapshot?.root else { return }
+        self.selectedFile = file.path
+        self.diffText = "Загрузка изменений…"
+        self.diffTask?.cancel()
+        self.diffTask = Task {
+            do {
+                let diff = try await Task.detached(priority: .utility) {
+                    try GitWorktreeReader().diff(
+                        at: root, path: file.path, isUntracked: file.isUntracked)
+                }.value
+                guard !Task.isCancelled, self.snapshot?.root == root, self.selectedFile == file.path
+                else { return }
+                self.diffText = diff.isEmpty ? "Для этого файла Git не показывает текстовых изменений." : diff
+            } catch {
+                guard !Task.isCancelled, self.selectedFile == file.path else { return }
+                self.diffText = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct AgentFileTreeNode: Identifiable {
+    let id: String
+    let name: String
+    let change: GitChangedFile?
+    let children: [AgentFileTreeNode]?
+    let fileCount: Int
+
+    static func build(_ files: [GitChangedFile], under prefix: String = "") -> [Self] {
+        let groups = Dictionary(grouping: files) { file in
+            String(file.path.dropFirst(prefix.count)).split(separator: "/").first.map(String.init) ?? file.path
+        }
+        return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.compactMap { name in
+            guard let items = groups[name] else { return nil }
+            let path = prefix + name
+            if items.count == 1, items[0].path == path {
+                return Self(id: path, name: name, change: items[0], children: nil, fileCount: 1)
+            }
+            return Self(
+                id: path, name: name, change: nil,
+                children: Self.build(items, under: path + "/"), fileCount: items.count)
+        }
+    }
+}
+
+@MainActor
+final class AgentMonitorPresenter {
+    static let shared = AgentMonitorPresenter()
+    private var controller: AgentMonitorWindowController?
+
+    func present(sessions: AgentSessionsStore, openCosts: @escaping @MainActor () -> Void) {
+        let controller = self.controller ?? AgentMonitorWindowController(sessions: sessions, openCosts: openCosts)
+        self.controller = controller
+        controller.present()
+    }
+}
+
+@MainActor
+final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
+    private let model: AgentMonitorModel
+
+    init(sessions: AgentSessionsStore, openCosts: @escaping @MainActor () -> Void) {
+        let model = AgentMonitorModel(sessions: sessions)
+        self.model = model
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 480),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false)
+        window.identifier = NSUserInterfaceItemIdentifier("com.codexbar.agent-monitor")
+        window.title = "Agent Monitor"
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.contentMinSize = NSSize(width: 480, height: 380)
+        window.center()
+        super.init(window: window)
+        window.delegate = self
+        window.contentViewController = NSHostingController(rootView: AgentMonitorView(
+            model: model, toggleSize: { [weak self] in self?.toggleSize() }, openCosts: openCosts)
+            .codexBarLocalized())
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    func present() {
+        self.model.start()
+        NSApp.activate()
+        self.showWindow(nil)
+        self.window?.deminiaturize(nil)
+        self.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func toggleSize() {
+        self.model.isExpanded.toggle()
+        self.window?.setContentSize(self.model.isExpanded
+            ? NSSize(width: 1170, height: 700) : NSSize(width: 540, height: 480))
+    }
+
+    func windowWillClose(_: Notification) {
+        self.model.stop()
+    }
+}
+
+private struct AgentMonitorView: View {
+    @Bindable var model: AgentMonitorModel
+    let toggleSize: @MainActor () -> Void
+    let openCosts: @MainActor () -> Void
+    @State private var metricsHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            self.header
+            Divider()
+            HStack(spacing: 0) {
+                self.sessionsSidebar
+                    .frame(width: self.model.isExpanded ? 220 : 190)
+                Divider()
+                self.filesSidebar
+                    .frame(maxWidth: self.model.isExpanded ? 320 : .infinity)
+                if self.model.isExpanded {
+                    Divider()
+                    self.diffPreview
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            Divider()
+            self.footer
+        }
+        .animation(self.reduceMotion ? nil : .easeInOut(duration: 0.16), value: self.model.isExpanded)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "waveform.path.ecg")
+                .foregroundStyle(.secondary)
+            Text("Agent Monitor")
+                .font(.headline)
+            Spacer(minLength: 4)
+            Text("\(self.model.sessions.localSessions.filter { $0.state == .active }.count) активных")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            let snapshot = self.model.snapshot
+            Text("\(snapshot?.files.count ?? 0) файлов")
+                .font(.caption.monospacedDigit())
+                .onHover { self.metricsHovered = $0 }
+                .popover(isPresented: self.$metricsHovered, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Изменения в Git").font(.headline)
+                        Text("+\(snapshot?.additions ?? 0) / −\(snapshot?.deletions ?? 0) строк")
+                        Text("Файлы не привязаны к агентам без событий инструментов.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(12).frame(width: 290)
+                }
+            Button(action: { Task { await self.model.refresh() } }) {
+                Image(systemName: "arrow.clockwise")
+            }
+            .disabled(self.model.isLoading)
+            .help("Обновить")
+            Button(action: self.toggleSize) {
+                Image(systemName: self.model.isExpanded
+                    ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+            }
+            .help(self.model.isExpanded ? "Компактное окно" : "Расширить окно")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    private var sessionsSidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Агенты")
+                .font(.subheadline.weight(.semibold))
+                .padding(12)
+            Divider()
+            List {
+                ForEach(self.model.sessions.localSessions) { session in
+                    Button {
+                        if let cwd = session.cwd { self.model.selectDirectory(cwd) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(session.state == .active ? Color.green : Color.gray)
+                                    .frame(width: 6, height: 6)
+                                Text(session.provider.rawValue.capitalized)
+                                    .font(.caption.weight(.semibold))
+                            }
+                            Text(session.projectName ?? session.cwd.map {
+                                URL(fileURLWithPath: $0).lastPathComponent
+                            } ?? "Без проекта")
+                                .font(.caption)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(session.state == .active ? "Работает" : "Ожидание")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .help(session.cwd ?? "Рабочая папка неизвестна")
+                }
+            }
+            .listStyle(.sidebar)
+            if self.model.sessions.localSessions.isEmpty {
+                Text("Нет обнаруженных сессий. Их отображение включается в настройках.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+            }
+        }
+    }
+
+    private var filesSidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Файлы").font(.subheadline.weight(.semibold))
+                Spacer()
+                Button("Папка…") { self.model.chooseDirectory() }
+                    .controlSize(.small)
+            }
+            .padding(10)
+            Text(self.model.snapshot?.root ?? self.model.directory ?? "Выберите Git-проект")
+                .font(.caption2).foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.middle)
+                .padding(.horizontal, 10).padding(.bottom, 8)
+            Divider()
+            if let error = self.model.errorMessage {
+                ContentUnavailableView("Невозможно прочитать Git", systemImage: "exclamationmark.triangle",
+                    description: Text(error))
+            } else if let snapshot = self.model.snapshot {
+                if snapshot.files.isEmpty {
+                    ContentUnavailableView("Изменений нет", systemImage: "checkmark.circle")
+                } else {
+                    List {
+                        OutlineGroup(AgentFileTreeNode.build(snapshot.files), children: \.children) { node in
+                            self.fileRow(node)
+                        }
+                    }
+                    .listStyle(.sidebar)
+                    if snapshot.isTruncated {
+                        Text("Показаны первые \(GitWorktreeReader.maxFiles) файлов.")
+                            .font(.caption2).foregroundStyle(.secondary).padding(7)
+                    }
+                }
+            } else {
+                ContentUnavailableView(
+                    "Выберите проект", systemImage: "folder.badge.questionmark",
+                    description: Text("Нажмите «Папка…» или выберите агента."))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func fileRow(_ node: AgentFileTreeNode) -> some View {
+        if let file = node.change {
+            Button {
+                self.model.selectFile(file)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "doc.text")
+                        .foregroundStyle(.secondary)
+                    Text(node.name).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 3)
+                    if let additions = file.additions, let deletions = file.deletions {
+                        Text("+\(additions)").foregroundStyle(.green)
+                        Text("−\(deletions)").foregroundStyle(.red)
+                    } else {
+                        Text(file.isUntracked ? "новый" : file.status)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .font(.caption.monospacedDigit())
+            }
+            .buttonStyle(.plain)
+            .help(file.path)
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: "folder")
+                Text(node.name)
+                Spacer()
+                Text("\(node.fileCount)").foregroundStyle(.secondary)
+            }
+            .font(.caption)
+        }
+    }
+
+    private var diffPreview: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(self.model.selectedFile ?? "Быстрый просмотр")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Text("Только чтение").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(12)
+            Divider()
+            ScrollView([.vertical, .horizontal]) {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(self.model.diffText.split(
+                        separator: "\n", omittingEmptySubsequences: false).prefix(1200).enumerated()),
+                        id: \.offset)
+                    { _, line in
+                        Text(String(line))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(self.diffColor(String(line)))
+                            .textSelection(.enabled)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+            }
+        }
+    }
+
+    private func diffColor(_ line: String) -> Color {
+        if line.hasPrefix("+"), !line.hasPrefix("+++") { return .green }
+        if line.hasPrefix("-"), !line.hasPrefix("---") { return .red }
+        return .primary
+    }
+
+    private var footer: some View {
+        HStack(spacing: 12) {
+            Text("Git показывает изменения проекта, не авторство агента")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer()
+            Button("Токены и расходы…", action: self.openCosts)
+                .buttonStyle(.link)
+                .font(.caption)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
