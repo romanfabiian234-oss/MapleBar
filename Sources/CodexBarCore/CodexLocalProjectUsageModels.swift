@@ -129,6 +129,19 @@ public struct CodexLocalProjectUsageSnapshot: Sendable, Codable, Equatable {
 }
 
 extension CodexLocalProjectUsageSnapshot {
+    /// Only the exact Codex thread ID may own the cached session totals.
+    /// The smaller project summaries are a fallback for older cached snapshots.
+    public func session(matchingID id: String) -> CodexLocalSessionUsage? {
+        guard !id.isEmpty else { return nil }
+        if let indexed = self.sessions.first(where: { $0.id == id }) { return indexed }
+        for project in self.projects {
+            if let summary = project.topSessions.first(where: { $0.id == id }) {
+                return summary
+            }
+        }
+        return nil
+    }
+
     func hidingPersonalInformation(_ isEnabled: Bool) -> Self {
         guard isEnabled else { return self }
         return Self(
