@@ -4,6 +4,7 @@ This fork adds a small, read-only macOS Agent Monitor as a separate window. Open
 
 ## What works in this stage
 - Reuses CodexBar's local agent-session scanner instead of starting a competing process or usage scanner.
+- Click a Codex session to see its latest **completed tool operations** (command/tool/file change categories, result, duration and time). This uses the existing bounded `SessionToolActivityStore` only on selection or manual refresh; operation arguments and outputs are not loaded by the monitor. Other providers remain unsupported for this view.
 - Select an observed local agent's working directory or choose a Git project manually.
 - Shows changed files as a nested, expandable folder tree with Git status and staged/unstaged added/removed line counts.
 - Select a file to preview the bounded Git diff in the expanded window; use the expand/collapse control to switch between compact (540×480) and detailed (1170×700) layouts.
@@ -16,6 +17,8 @@ This fork adds a small, read-only macOS Agent Monitor as a separate window. Open
 **Git cannot prove which agent made an edit.** File changes are labelled as workspace changes, not as actions by any specific agent. Per-agent real-time token usage depends on provider/session telemetry; do not infer it from repository-wide cost estimates. The existing Codex Workspaces view provides historical estimates with partial-data indicators, not precise real-time billing.
 
 If session tracking is disabled, you can still use the **Folder…** action. Session visibility is controlled by CodexBar's existing settings.
+
+The displayed operations are a **completed-event history**, not guaranteed live in-progress commands. Git changes remain workspace-level and are not claimed as authored by a particular agent.
 
 ## Next steps, not implemented
 - Structured, authenticated per-agent event adapters and reliable attribution across concurrent processes.
