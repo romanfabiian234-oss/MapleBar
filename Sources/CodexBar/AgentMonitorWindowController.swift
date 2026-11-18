@@ -133,7 +133,7 @@ private struct AgentFileTreeNode: Identifiable {
         return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.compactMap { name in
             guard let items = groups[name] else { return nil }
             let path = prefix + name
-            if items.count == 1, items[0].path == path {
+            if items.count == 1, items[0].path == path || items[0].path == path + "/" {
                 return Self(id: path, name: name, change: items[0], children: nil, fileCount: 1)
             }
             return Self(
@@ -369,6 +369,7 @@ private struct AgentMonitorView: View {
         if let file = node.change {
             Button {
                 self.model.selectFile(file)
+                if !self.model.isExpanded { self.toggleSize() }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "doc.text")
@@ -443,7 +444,7 @@ private struct AgentMonitorView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            Button("Токены и расходы…", action: self.openCosts)
+            Button("Расход Codex…", action: self.openCosts)
                 .buttonStyle(.link)
                 .font(.caption)
         }
