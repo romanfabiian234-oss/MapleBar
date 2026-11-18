@@ -170,7 +170,7 @@ extension StatusItemController {
             "openTerminal:\(command)"
         case let .loginToProvider(url):
             "loginToProvider:\(url)"
-        case .openCodexWorkspaces, .openOpenAILiveUsage:
+        case .openCodexWorkspaces, .openOpenAILiveUsage, .openAgentMonitor:
             self.windowMenuAction(for: action).1
         case .settings:
             "settings"
