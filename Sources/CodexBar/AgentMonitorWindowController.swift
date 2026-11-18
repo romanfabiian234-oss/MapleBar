@@ -444,7 +444,7 @@ private struct AgentMonitorView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            Button("Расход Codex…", action: self.openCosts)
+            Button("Отчёт о расходах…", action: self.openCosts)
                 .buttonStyle(.link)
                 .font(.caption)
         }
