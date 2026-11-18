@@ -3,6 +3,11 @@ import CodexBarCore
 import Observation
 import SwiftUI
 
+struct AgentMonitorUsageRevision: Equatable {
+    let configuration: CodexWorkspacesInspectorModel.Configuration
+    let tokenPublicationRevision: UInt64
+}
+
 /// The monitor is opt-in and observes a Git worktree without changing any files.
 @MainActor
 @Observable
@@ -22,10 +27,19 @@ final class AgentMonitorModel {
     @ObservationIgnored private var eventWatcher: AgentWorktreeEventWatcher?
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observationVersion = 0
+    @ObservationIgnored private let usageRevision: @MainActor () -> AgentMonitorUsageRevision?
+    @ObservationIgnored private var lastUsageRevision: AgentMonitorUsageRevision?
+    @ObservationIgnored private var usageObserverGeneration = 0
+    @ObservationIgnored private var indexObserver: NSObjectProtocol?
 
-    init(sessions: AgentSessionsStore, cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader) {
+    init(
+        sessions: AgentSessionsStore,
+        cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader,
+        usageRevision: @escaping @MainActor () -> AgentMonitorUsageRevision?)
+    {
         self.sessions = sessions
         self.activity = AgentMonitorActivityModel(cachedUsageLoader: cachedUsageLoader)
+        self.usageRevision = usageRevision
         self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })?.cwd
     }
 
@@ -46,9 +60,25 @@ final class AgentMonitorModel {
                 }
             }
         }
+        self.usageObserverGeneration &+= 1
+        self.observeUsageRevision()
+        self.indexObserver = NotificationCenter.default.addObserver(
+            forName: .codexWorkspaceUsageIndexDidChange, object: nil, queue: nil)
+        { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.monitoringTask != nil else { return }
+                self.activity.scheduleCachedUsageReload()
+            }
+        }
     }
 
     func stop() {
+        self.usageObserverGeneration &+= 1
+        self.lastUsageRevision = nil
+        if let observer = self.indexObserver {
+            NotificationCenter.default.removeObserver(observer)
+            self.indexObserver = nil
+        }
         self.monitoringTask?.cancel()
         self.monitoringTask = nil
         self.diffTask?.cancel()
@@ -58,6 +88,25 @@ final class AgentMonitorModel {
         self.eventWatcher = nil
         self.refreshRequested = false
         self.observationVersion += 1
+    }
+
+    private func observeUsageRevision() {
+        guard self.monitoringTask != nil else { return }
+        let generation = self.usageObserverGeneration
+        let current = withObservationTracking {
+            self.usageRevision()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.monitoringTask != nil,
+                      self.usageObserverGeneration == generation
+                else { return }
+                self.observeUsageRevision()
+            }
+        }
+        if let previous = self.lastUsageRevision, previous != current {
+            self.activity.scheduleCachedUsageReload(clearStale: previous.configuration != current?.configuration)
+        }
+        self.lastUsageRevision = current
     }
 
     private func requestRefresh() {
@@ -214,10 +263,14 @@ final class AgentMonitorPresenter {
     func present(
         sessions: AgentSessionsStore,
         cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader,
+        usageRevision: @escaping @MainActor () -> AgentMonitorUsageRevision?,
         openCosts: @escaping @MainActor () -> Void)
     {
         let controller = self.controller ?? AgentMonitorWindowController(
-            sessions: sessions, cachedUsageLoader: cachedUsageLoader, openCosts: openCosts)
+            sessions: sessions,
+            cachedUsageLoader: cachedUsageLoader,
+            usageRevision: usageRevision,
+            openCosts: openCosts)
         self.controller = controller
         controller.present()
     }
@@ -230,9 +283,11 @@ final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
     init(
         sessions: AgentSessionsStore,
         cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader,
+        usageRevision: @escaping @MainActor () -> AgentMonitorUsageRevision?,
         openCosts: @escaping @MainActor () -> Void)
     {
-        let model = AgentMonitorModel(sessions: sessions, cachedUsageLoader: cachedUsageLoader)
+        let model = AgentMonitorModel(
+            sessions: sessions, cachedUsageLoader: cachedUsageLoader, usageRevision: usageRevision)
         self.model = model
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 480),
