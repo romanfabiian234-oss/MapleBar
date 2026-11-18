@@ -8,7 +8,7 @@ import SwiftUI
 @Observable
 final class AgentMonitorModel {
     let sessions: AgentSessionsStore
-    let activity = AgentMonitorActivityModel()
+    let activity: AgentMonitorActivityModel
     var directory: String?
     var snapshot: GitWorktreeSnapshot?
     var selectedFile: String?
@@ -23,8 +23,9 @@ final class AgentMonitorModel {
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var observationVersion = 0
 
-    init(sessions: AgentSessionsStore) {
+    init(sessions: AgentSessionsStore, cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader) {
         self.sessions = sessions
+        self.activity = AgentMonitorActivityModel(cachedUsageLoader: cachedUsageLoader)
         self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })?.cwd
     }
 
@@ -210,8 +211,13 @@ final class AgentMonitorPresenter {
     static let shared = AgentMonitorPresenter()
     private var controller: AgentMonitorWindowController?
 
-    func present(sessions: AgentSessionsStore, openCosts: @escaping @MainActor () -> Void) {
-        let controller = self.controller ?? AgentMonitorWindowController(sessions: sessions, openCosts: openCosts)
+    func present(
+        sessions: AgentSessionsStore,
+        cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader,
+        openCosts: @escaping @MainActor () -> Void)
+    {
+        let controller = self.controller ?? AgentMonitorWindowController(
+            sessions: sessions, cachedUsageLoader: cachedUsageLoader, openCosts: openCosts)
         self.controller = controller
         controller.present()
     }
@@ -221,8 +227,12 @@ final class AgentMonitorPresenter {
 final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
     private let model: AgentMonitorModel
 
-    init(sessions: AgentSessionsStore, openCosts: @escaping @MainActor () -> Void) {
-        let model = AgentMonitorModel(sessions: sessions)
+    init(
+        sessions: AgentSessionsStore,
+        cachedUsageLoader: @escaping AgentMonitorActivityModel.CachedUsageLoader,
+        openCosts: @escaping @MainActor () -> Void)
+    {
+        let model = AgentMonitorModel(sessions: sessions, cachedUsageLoader: cachedUsageLoader)
         self.model = model
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 480),
