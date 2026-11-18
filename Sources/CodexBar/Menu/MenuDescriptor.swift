@@ -47,6 +47,7 @@ struct MenuDescriptor {
         case systemAccount = "person.crop.circle"
         case workspaces = "folder"
         case liveUsage = "chart.bar.xaxis"
+        case agentMonitor = "rectangle.split.3x1"
         case switchAccount = "key"
         case openTerminal = "terminal"
         case loginToProvider = "arrow.right.square"
@@ -78,6 +79,7 @@ struct MenuDescriptor {
         case loginToProvider(url: String)
         case openCodexWorkspaces
         case openOpenAILiveUsage
+        case openAgentMonitor
         case settings
         case providerSettings(UsageProvider)
         case about
@@ -640,6 +642,7 @@ struct MenuDescriptor {
         let aboutLabel = L("About CodexBar") + (versionText.isEmpty ? "" : " (v\(versionText))")
         entries.append(contentsOf: [
             .action(L("Refresh"), .refresh),
+            .action("Agent Monitor…", .openAgentMonitor),
             .action(L("Settings..."), .settings),
             .action(aboutLabel, .about),
             .action(L("Quit"), .quit),
@@ -815,6 +818,7 @@ extension MenuDescriptor.MenuAction {
         case .loginToProvider: MenuDescriptor.MenuActionSystemImage.loginToProvider.rawValue
         case .openCodexWorkspaces: MenuDescriptor.MenuActionSystemImage.workspaces.rawValue
         case .openOpenAILiveUsage: MenuDescriptor.MenuActionSystemImage.liveUsage.rawValue
+        case .openAgentMonitor: MenuDescriptor.MenuActionSystemImage.agentMonitor.rawValue
         case .copyError: MenuDescriptor.MenuActionSystemImage.copyError.rawValue
         case .focusAgentSession:
             nil
