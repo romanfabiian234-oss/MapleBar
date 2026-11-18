@@ -8,8 +8,13 @@ public struct GitChangedFile: Identifiable, Sendable, Equatable {
     public let additions: Int?
     public let deletions: Int?
 
-    public var id: String { self.path }
-    public var isUntracked: Bool { self.status == "??" }
+    public var id: String {
+        self.path
+    }
+
+    public var isUntracked: Bool {
+        self.status == "??"
+    }
 }
 
 public struct GitWorktreeSnapshot: Sendable, Equatable {
@@ -17,8 +22,13 @@ public struct GitWorktreeSnapshot: Sendable, Equatable {
     public let files: [GitChangedFile]
     public let isTruncated: Bool
 
-    public var additions: Int { self.files.reduce(0) { $0 + ($1.additions ?? 0) } }
-    public var deletions: Int { self.files.reduce(0) { $0 + ($1.deletions ?? 0) } }
+    public var additions: Int {
+        self.files.reduce(0) { $0 + ($1.additions ?? 0) }
+    }
+
+    public var deletions: Int {
+        self.files.reduce(0) { $0 + ($1.deletions ?? 0) }
+    }
 }
 
 public enum GitWorktreeError: Error, LocalizedError {
@@ -41,6 +51,7 @@ public struct GitWorktreeReader: Sendable {
     public static let maxFiles = 300
     private static let maxGitOutput = 1024 * 1024
     private static let maxDiffOutput = 160 * 1024
+    private typealias LineCounts = (Int, Int)
 
     public init() {}
 
@@ -106,9 +117,7 @@ public struct GitWorktreeReader: Sendable {
         return root
     }
 
-    private static func combine(
-        _ first: [String: (Int, Int)], _ second: [String: (Int, Int)]
-    ) -> [String: (Int, Int)] {
+    private static func combine(_ first: [String: LineCounts], _ second: [String: LineCounts]) -> [String: LineCounts] {
         var result = first
         for (path, count) in second {
             let previous = result[path] ?? (0, 0)
@@ -117,8 +126,8 @@ public struct GitWorktreeReader: Sendable {
         return result
     }
 
-    private static func parseNumstat(_ data: Data) -> [String: (Int, Int)] {
-        var result: [String: (Int, Int)] = [:]
+    private static func parseNumstat(_ data: Data) -> [String: LineCounts] {
+        var result: [String: LineCounts] = [:]
         for row in data.split(separator: 0) {
             guard let text = String(data: Data(row), encoding: .utf8) else { continue }
             let parts = text.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
