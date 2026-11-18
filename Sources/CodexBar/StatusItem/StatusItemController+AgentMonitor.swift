@@ -13,6 +13,13 @@ extension StatusItemController {
                     historyDays: configuration.historyDays,
                     hidePersonalInfo: configuration.hidePersonalInfo)
             },
+            usageRevision: { [weak self] in
+                guard let self else { return nil }
+                return AgentMonitorUsageRevision(
+                    configuration: CodexWorkspacesWindowController.inspectorConfiguration(
+                        store: self.store, settings: self.settings),
+                    tokenPublicationRevision: self.store.tokenSnapshotPublicationRevision(for: .codex))
+            },
             openCosts: { [weak self] in
                 guard let self else { return }
                 CodexWorkspacesPresenter.shared.present(store: self.store, settings: self.settings)
