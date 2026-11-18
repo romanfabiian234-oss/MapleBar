@@ -58,7 +58,7 @@ public struct GitWorktreeReader: Sendable {
     public func snapshot(at directory: String) throws -> GitWorktreeSnapshot {
         let root = try self.repositoryRoot(at: directory)
         let raw = try Self.git(
-            ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=normal"],
+            ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"],
             at: root)
         let entries = raw.split(separator: 0)
         // Keep both stages separate: HEAD may not exist in a newly initialized repository.
@@ -141,7 +141,7 @@ public struct GitWorktreeReader: Sendable {
     private static func git(_ arguments: [String], at directory: String, limit: Int = maxGitOutput) throws -> Data {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["--no-optional-locks", "-C", directory] + arguments
+        process.arguments = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", directory] + arguments
         process.standardError = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
@@ -155,7 +155,7 @@ public struct GitWorktreeReader: Sendable {
         do {
             while let chunk = try output.fileHandleForReading.read(upToCount: 8192), !chunk.isEmpty {
                 if data.count + chunk.count > limit {
-                    process.terminate()
+                    if process.isRunning { process.terminate() }
                     process.waitUntilExit()
                     throw GitWorktreeError.tooMuchOutput
                 }
