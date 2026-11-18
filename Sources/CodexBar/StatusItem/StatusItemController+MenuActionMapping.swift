@@ -17,9 +17,8 @@ extension StatusItemController {
         case let .switchAccount(provider): (#selector(self.runSwitchAccount(_:)), provider.rawValue)
         case let .openTerminal(command): (#selector(self.openTerminalCommand(_:)), command)
         case let .loginToProvider(url): (#selector(self.openLoginToProvider(_:)), url)
-        case .openCodexWorkspaces, .openOpenAILiveUsage:
+        case .openCodexWorkspaces, .openOpenAILiveUsage, .openAgentMonitor:
             self.windowMenuAction(for: action)
-        case .openAgentMonitor: (#selector(self.openAgentMonitor(_:)), nil)
         case .settings: (#selector(self.showSettingsGeneral), nil)
         case let .providerSettings(provider): (#selector(self.showProviderSettings(_:)), provider.rawValue)
         case .about: (#selector(self.showSettingsAbout), nil)
@@ -36,6 +35,8 @@ extension StatusItemController {
             (#selector(self.openCodexWorkspaces(_:)), CodexWorkspacesWindowIdentity.menuItem)
         case .openOpenAILiveUsage:
             (#selector(self.openOpenAILiveUsage(_:)), OpenAILiveUsageWindowIdentity.menuItem)
+        case .openAgentMonitor:
+            (#selector(self.openAgentMonitor(_:)), "agentMonitor")
         default:
             preconditionFailure("Expected a window menu action")
         }
