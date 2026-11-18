@@ -69,7 +69,8 @@ public struct GitWorktreeReader: Sendable {
                 path: path, status: status, additions: pair?.0, deletions: pair?.1)
         }
         return GitWorktreeSnapshot(
-            root: root, files: files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending },
+            root: root,
+            files: files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending },
             isTruncated: entries.count > Self.maxFiles)
     }
 
@@ -83,10 +84,12 @@ public struct GitWorktreeReader: Sendable {
         let root = try self.repositoryRoot(at: directory)
         let unstaged = try Self.git(
             ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
-            at: root, limit: Self.maxDiffOutput)
+            at: root,
+            limit: Self.maxDiffOutput)
         let staged = try Self.git(
             ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
-            at: root, limit: Self.maxDiffOutput)
+            at: root,
+            limit: Self.maxDiffOutput)
         guard unstaged.count + staged.count <= Self.maxDiffOutput else {
             throw GitWorktreeError.tooMuchOutput
         }
