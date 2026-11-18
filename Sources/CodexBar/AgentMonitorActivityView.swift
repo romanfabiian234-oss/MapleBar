@@ -131,11 +131,11 @@ struct AgentMonitorActivityView: View {
             estimate: CodexWorkspacesInspectorPresentation.projection.displayedCost(for: estimate))
         {
         case let .known(value):
-            return value.formatted(.currency(code: "USD"))
+            value.formatted(.currency(code: "USD"))
         case let .partial(knownUSD):
-            return "≥ " + knownUSD.formatted(.currency(code: "USD"))
+            "≥ " + knownUSD.formatted(.currency(code: "USD"))
         case .unavailable, .hidden:
-            return "—"
+            "—"
         }
     }
 
