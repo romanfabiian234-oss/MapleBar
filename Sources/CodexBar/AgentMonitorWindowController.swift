@@ -137,8 +137,11 @@ private struct AgentFileTreeNode: Identifiable {
                 return Self(id: path, name: name, change: items[0], children: nil, fileCount: 1)
             }
             return Self(
-                id: path, name: name, change: nil,
-                children: Self.build(items, under: path + "/"), fileCount: items.count)
+                id: path,
+                name: name,
+                change: nil,
+                children: Self.build(items, under: path + "/"),
+                fileCount: items.count)
         }
     }
 }
@@ -165,7 +168,8 @@ final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 480),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered, defer: false)
+            backing: .buffered,
+            defer: false)
         window.identifier = NSUserInterfaceItemIdentifier("com.codexbar.agent-monitor")
         window.title = "Монитор агентов"
         window.isReleasedWhenClosed = false
@@ -254,7 +258,9 @@ private struct AgentMonitorView: View {
                     }
                     .padding(12).frame(width: 290)
                 }
-            Button(action: { Task { await self.model.refresh() } }) {
+            Button {
+                Task { await self.model.refresh() }
+            } label: {
                 Image(systemName: "arrow.clockwise")
             }
             .disabled(self.model.isLoading)
@@ -330,7 +336,9 @@ private struct AgentMonitorView: View {
                 .padding(.horizontal, 10).padding(.bottom, 8)
             Divider()
             if let error = self.model.errorMessage {
-                ContentUnavailableView("Невозможно прочитать Git", systemImage: "exclamationmark.triangle",
+                ContentUnavailableView(
+                    "Невозможно прочитать Git",
+                    systemImage: "exclamationmark.triangle",
                     description: Text(error))
             } else if let snapshot = self.model.snapshot {
                 if snapshot.files.isEmpty {
@@ -349,7 +357,8 @@ private struct AgentMonitorView: View {
                 }
             } else {
                 ContentUnavailableView(
-                    "Выберите проект", systemImage: "folder.badge.questionmark",
+                    "Выберите проект",
+                    systemImage: "folder.badge.questionmark",
                     description: Text("Нажмите «Папка…» или выберите агента."))
             }
         }
