@@ -1,0 +1,80 @@
+import CodexBarCore
+import Foundation
+import Testing
+
+struct GitWorktreeMonitorTests {
+    @Test
+    func `tracked staged and untracked paths remain separate and counts stay correct`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("src/hello world.swift")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "one\ntwo\n".write(to: file, atomically: true, encoding: .utf8)
+        try self.git(["add", "."], at: root)
+        try self.git(["commit", "-qm", "baseline"], at: root)
+
+        try "one\ntwo\nthree\n".write(to: file, atomically: true, encoding: .utf8)
+        try self.git(["add", "."], at: root)
+        try "one\ntwo\nthree\nfour\n".write(to: file, atomically: true, encoding: .utf8)
+        try "local".write(
+            to: root.appendingPathComponent("new untracked.txt"), atomically: true, encoding: .utf8)
+
+        let snapshot = try GitWorktreeReader().snapshot(at: root.path)
+        #expect(snapshot.files.count == 2)
+        let tracked = try #require(snapshot.files.first { $0.path == "src/hello world.swift" })
+        #expect(tracked.additions == 2)
+        #expect(tracked.deletions == 0)
+        let untracked = try #require(snapshot.files.first { $0.path == "new untracked.txt" })
+        #expect(untracked.isUntracked)
+        #expect(untracked.additions == nil)
+        let diff = try GitWorktreeReader().diff(
+            at: root.path, path: tracked.path, isUntracked: tracked.isUntracked)
+        #expect(diff.contains("+three"))
+        #expect(diff.contains("+four"))
+        #expect(!diff.contains("new untracked.txt"))
+    }
+
+    @Test
+    func `empty Git repository does not require HEAD`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "pending".write(to: root.appendingPathComponent("pending.txt"), atomically: true, encoding: .utf8)
+        let snapshot = try GitWorktreeReader().snapshot(at: root.path)
+        #expect(snapshot.files.map(\.path) == ["pending.txt"])
+        #expect(snapshot.files[0].isUntracked)
+    }
+
+    @Test
+    func `diff rejects paths that escape the selected worktree`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(throws: GitWorktreeError.self) {
+            try GitWorktreeReader().diff(at: root.path, path: "../outside", isUntracked: false)
+        }
+        #expect(throws: GitWorktreeError.self) {
+            try GitWorktreeReader().diff(at: root.path, path: "/etc/passwd", isUntracked: false)
+        }
+    }
+
+    private func makeRepository() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("codexbar-git-monitor-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try self.git(["init", "-q"], at: root)
+        try self.git(["config", "user.name", "Test"], at: root)
+        try self.git(["config", "user.email", "test@example.invalid"], at: root)
+        return root
+    }
+
+    private func git(_ arguments: [String], at directory: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = ["-C", directory.path] + arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
+}
