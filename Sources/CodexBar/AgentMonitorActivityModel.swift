@@ -6,25 +6,42 @@ import Observation
 @MainActor
 @Observable
 final class AgentMonitorActivityModel {
+    typealias CachedUsageLoader = @MainActor () async -> CodexLocalProjectUsageSnapshot?
+
     var selectedSession: AgentSession?
     var operations: [SessionToolOperation] = []
+    var sessionUsage: CodexLocalSessionUsage?
+    var usageSnapshotAt: Date?
+    var usageIsPartial = false
+    var isUsageLoading = false
     var isLoading = false
     var isPartial = false
     var lastLoadedAt: Date?
     var message: String?
 
     @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var usageTask: Task<Void, Never>?
+    @ObservationIgnored private let cachedUsageLoader: CachedUsageLoader
     @ObservationIgnored private var generation = 0
+
+    init(cachedUsageLoader: @escaping CachedUsageLoader) {
+        self.cachedUsageLoader = cachedUsageLoader
+    }
 
     func select(_ session: AgentSession) {
         self.clear()
         self.selectedSession = session
-        guard session.provider == .codex, let transcript = session.transcriptPath else {
-            self.message = "История инструментов доступна для локальной сессии Codex с журналом."
+        guard session.provider == .codex else {
+            self.message = "История инструментов доступна только для локальных сессий Codex."
+            return
+        }
+        let generation = self.generation
+        self.loadCachedUsage(sessionID: session.id, generation: generation)
+        guard let transcript = session.transcriptPath else {
+            self.message = "Для этой сессии нет доступного журнала действий."
             return
         }
         let source = SessionToolActivitySource(fileURL: URL(fileURLWithPath: transcript), sessionID: session.id)
-        let generation = self.generation
         self.isLoading = true
         self.loadTask = Task { [weak self] in
             do {
@@ -43,6 +60,19 @@ final class AgentMonitorActivityModel {
         }
     }
 
+    private func loadCachedUsage(sessionID: String, generation: Int) {
+        self.isUsageLoading = true
+        self.usageTask = Task { [weak self] in
+            guard let self else { return }
+            let snapshot = await self.cachedUsageLoader()
+            guard !Task.isCancelled, self.generation == generation else { return }
+            self.sessionUsage = snapshot?.session(matchingID: sessionID)
+            self.usageSnapshotAt = snapshot?.updatedAt
+            self.usageIsPartial = snapshot?.sourceStatus.isPartial ?? false
+            self.isUsageLoading = false
+        }
+    }
+
     func reload() {
         guard let selectedSession = self.selectedSession else { return }
         self.select(selectedSession)
@@ -52,6 +82,12 @@ final class AgentMonitorActivityModel {
         self.generation += 1
         self.loadTask?.cancel()
         self.loadTask = nil
+        self.usageTask?.cancel()
+        self.usageTask = nil
+        self.sessionUsage = nil
+        self.usageSnapshotAt = nil
+        self.usageIsPartial = false
+        self.isUsageLoading = false
         self.selectedSession = nil
         self.operations = []
         self.message = nil
