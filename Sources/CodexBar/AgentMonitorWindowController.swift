@@ -412,10 +412,7 @@ private struct AgentMonitorView: View {
             Divider()
             ScrollView([.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(self.model.diffText.split(
-                        separator: "\n", omittingEmptySubsequences: false).prefix(1200).enumerated()),
-                        id: \.offset)
-                    { _, line in
+                    ForEach(self.diffPreviewRows, id: \.offset) { _, line in
                         Text(String(line))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(self.diffColor(String(line)))
@@ -426,6 +423,11 @@ private struct AgentMonitorView: View {
                 .padding(12)
             }
         }
+    }
+
+    private var diffPreviewRows: [(offset: Int, element: Substring)] {
+        let lines = self.model.diffText.split(separator: "\n", omittingEmptySubsequences: false)
+        return Array(lines.prefix(1200).enumerated())
     }
 
     private func diffColor(_ line: String) -> Color {
