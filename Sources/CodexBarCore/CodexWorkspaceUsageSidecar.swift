@@ -6,6 +6,11 @@ import SQLite3
 import CSQLite3
 #endif
 
+public extension Notification.Name {
+    /// The existing Workspaces index finished committing a complete local snapshot.
+    static let codexWorkspaceUsageIndexDidChange = Notification.Name("codexWorkspaceUsageIndexDidChange")
+}
+
 // swiftlint:disable type_body_length
 /// CodexBar-owned persistence for local Workspaces attribution. This database
 /// never attaches to or writes Codex's state database; it only imports typed
@@ -164,6 +169,8 @@ struct CodexWorkspaceUsageSidecar: Sendable {
             try self.markMissingRollouts(generation: generation, db: db)
             try self.storeSnapshot(snapshot, cache: cache, catalog: catalog, rootsFingerprint: rootsFingerprint, db: db)
             try Self.commit(db)
+            // Notify only after a successful commit. No paths or account data are broadcast.
+            NotificationCenter.default.post(name: .codexWorkspaceUsageIndexDidChange, object: nil)
         } catch {
             Self.rollback(db)
             throw error
