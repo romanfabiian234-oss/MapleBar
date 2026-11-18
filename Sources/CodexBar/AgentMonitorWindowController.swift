@@ -167,7 +167,7 @@ final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         window.identifier = NSUserInterfaceItemIdentifier("com.codexbar.agent-monitor")
-        window.title = "Agent Monitor"
+        window.title = "Монитор агентов"
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.contentMinSize = NSSize(width: 480, height: 380)
@@ -235,7 +235,7 @@ private struct AgentMonitorView: View {
         HStack(spacing: 12) {
             Image(systemName: "waveform.path.ecg")
                 .foregroundStyle(.secondary)
-            Text("Agent Monitor")
+            Text("Монитор агентов")
                 .font(.headline)
             Spacer(minLength: 4)
             Text("\(self.model.sessions.localSessions.filter { $0.state == .active }.count) активных")
@@ -247,7 +247,7 @@ private struct AgentMonitorView: View {
                 .onHover { self.metricsHovered = $0 }
                 .popover(isPresented: self.$metricsHovered, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Изменения в Git").font(.headline)
+                        Text("Изменения в репозитории").font(.headline)
                         Text("+\(snapshot?.additions ?? 0) / −\(snapshot?.deletions ?? 0) строк")
                         Text("Файлы не привязаны к агентам без событий инструментов.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -427,7 +427,7 @@ private struct AgentMonitorView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Text("Git показывает изменения проекта, не авторство агента")
+            Text("Изменения проекта не доказывают авторство агента")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
