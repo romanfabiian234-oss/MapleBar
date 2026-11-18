@@ -22,8 +22,10 @@ final class AgentMonitorActivityModel {
 
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var usageTask: Task<Void, Never>?
+    @ObservationIgnored private var usageReloadTask: Task<Void, Never>?
     @ObservationIgnored private let cachedUsageLoader: CachedUsageLoader
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var usageGeneration = 0
 
     init(cachedUsageLoader: @escaping CachedUsageLoader) {
         self.cachedUsageLoader = cachedUsageLoader
@@ -62,17 +64,56 @@ final class AgentMonitorActivityModel {
     }
 
     private func loadCachedUsage(sessionID: String, generation: Int) {
+        self.usageGeneration &+= 1
+        let usageGeneration = self.usageGeneration
+        self.usageTask?.cancel()
         self.isUsageLoading = true
         self.usageTask = Task { [weak self] in
             guard let self else { return }
             let snapshot = await self.cachedUsageLoader()
-            guard !Task.isCancelled, self.generation == generation else { return }
+            guard !Task.isCancelled, self.generation == generation, self.usageGeneration == usageGeneration
+            else { return }
             self.sessionUsage = snapshot?.session(matchingID: sessionID)
             self.usageSnapshotAt = snapshot?.updatedAt
             self.usageHistoryDays = snapshot?.historyDays
             self.usageIsPartial = snapshot?.sourceStatus.isPartial ?? false
             self.isUsageLoading = false
+            self.usageTask = nil
         }
+    }
+
+    /// Re-reads only the existing Workspaces cache after an index publication.
+    /// Rapid notifications are coalesced; changing account scope clears stale values immediately.
+    func scheduleCachedUsageReload(clearStale: Bool = false) {
+        guard let session = self.selectedSession, session.provider == .codex else { return }
+        self.usageReloadTask?.cancel()
+        if clearStale {
+            self.usageGeneration &+= 1
+            self.usageTask?.cancel()
+            self.usageTask = nil
+            self.sessionUsage = nil
+            self.usageSnapshotAt = nil
+            self.usageHistoryDays = nil
+            self.usageIsPartial = false
+            self.isUsageLoading = true
+        }
+        self.usageReloadTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(250))
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.usageReloadTask = nil
+            self.refreshCachedUsage()
+        }
+    }
+
+    func refreshCachedUsage() {
+        guard let session = self.selectedSession, session.provider == .codex else { return }
+        self.usageReloadTask?.cancel()
+        self.usageReloadTask = nil
+        self.loadCachedUsage(sessionID: session.id, generation: self.generation)
     }
 
     func reload() {
@@ -86,6 +127,9 @@ final class AgentMonitorActivityModel {
         self.loadTask = nil
         self.usageTask?.cancel()
         self.usageTask = nil
+        self.usageReloadTask?.cancel()
+        self.usageReloadTask = nil
+        self.usageGeneration &+= 1
         self.sessionUsage = nil
         self.usageSnapshotAt = nil
         self.usageHistoryDays = nil
