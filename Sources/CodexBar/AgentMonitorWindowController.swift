@@ -18,6 +18,9 @@ final class AgentMonitorModel {
 
     @ObservationIgnored private var monitoringTask: Task<Void, Never>?
     @ObservationIgnored private var diffTask: Task<Void, Never>?
+    @ObservationIgnored private var eventWatcher: AgentWorktreeEventWatcher?
+    @ObservationIgnored private var refreshRequested = false
+    @ObservationIgnored private var observationVersion = 0
 
     init(sessions: AgentSessionsStore) {
         self.sessions = sessions
@@ -34,7 +37,11 @@ final class AgentMonitorModel {
                         .first(where: { $0.state == .active && $0.cwd != nil })?.cwd
                 }
                 await self.refresh()
-                try? await Task.sleep(for: .seconds(3))
+                do {
+                    try await Task.sleep(for: .seconds(30))
+                } catch {
+                    break
+                }
             }
         }
     }
@@ -44,6 +51,28 @@ final class AgentMonitorModel {
         self.monitoringTask = nil
         self.diffTask?.cancel()
         self.diffTask = nil
+        self.eventWatcher?.stop()
+        self.eventWatcher = nil
+        self.refreshRequested = false
+        self.observationVersion += 1
+    }
+
+    private func requestRefresh() {
+        guard self.monitoringTask != nil else { return }
+        if self.isLoading {
+            self.refreshRequested = true
+        } else {
+            Task { await self.refresh() }
+        }
+    }
+
+    private func watch(root: String) {
+        if self.eventWatcher == nil {
+            self.eventWatcher = AgentWorktreeEventWatcher { [weak self] in
+                self?.requestRefresh()
+            }
+        }
+        self.eventWatcher?.observe(root: root)
     }
 
     func chooseDirectory() {
@@ -59,22 +88,38 @@ final class AgentMonitorModel {
     func selectDirectory(_ path: String) {
         guard self.directory != path else { return }
         self.directory = path
+        self.observationVersion += 1
+        self.eventWatcher?.stop()
         self.snapshot = nil
         self.selectedFile = nil
         self.diffText = ""
         self.errorMessage = nil
-        Task { await self.refresh() }
+        self.requestRefresh()
     }
 
     func refresh() async {
-        guard !self.isLoading, let directory = self.directory else { return }
+        guard self.monitoringTask != nil, let directory = self.directory else { return }
+        guard !self.isLoading else {
+            self.refreshRequested = true
+            return
+        }
+        let version = self.observationVersion
         self.isLoading = true
-        defer { self.isLoading = false }
+        defer {
+            self.isLoading = false
+            if self.refreshRequested, self.monitoringTask != nil {
+                self.refreshRequested = false
+                self.requestRefresh()
+            }
+        }
         do {
             let current = try await Task.detached(priority: .utility) {
                 try GitWorktreeReader().snapshot(at: directory)
             }.value
-            guard self.directory == directory else { return }
+            guard self.monitoringTask != nil, self.directory == directory,
+                  self.observationVersion == version
+            else { return }
+            self.watch(root: current.root)
             let previous = self.snapshot
             self.snapshot = current
             self.errorMessage = nil
@@ -89,7 +134,10 @@ final class AgentMonitorModel {
                 self.selectFile(file)
             }
         } catch {
-            guard self.directory == directory else { return }
+            guard self.monitoringTask != nil, self.directory == directory,
+                  self.observationVersion == version
+            else { return }
+            self.eventWatcher?.stop()
             self.errorMessage = error.localizedDescription
             self.snapshot = nil
             self.selectedFile = nil
