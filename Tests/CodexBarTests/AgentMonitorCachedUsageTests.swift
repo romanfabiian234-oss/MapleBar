@@ -5,6 +5,7 @@ import Testing
 
 @MainActor
 struct AgentMonitorCachedUsageTests {
+    @MainActor
     private final class Cache {
         var snapshot: CodexLocalProjectUsageSnapshot?
         var loads = 0
