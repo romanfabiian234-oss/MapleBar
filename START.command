@@ -6,6 +6,17 @@ APP="$ROOT/MapleBar.app"
 BIN="$APP/Contents/MacOS/MapleBar"
 
 cd "$ROOT"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "MapleBar requires macOS." >&2
+  exit 1
+fi
+for command in swift xcrun xcodebuild xcodegen; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "Missing required build tool: $command" >&2
+    echo "Install Xcode and its command-line tools; XcodeGen can be installed with: brew install xcodegen" >&2
+    exit 1
+  fi
+done
 echo "Building a fresh local MapleBar preview (no installation or system replacement)."
 env MAPLEBAR_RELEASE=0 MOUSEBOT_RELEASE=0 CODEXBAR_SIGNING=adhoc \
   bash "$ROOT/Scripts/package_app.sh" debug
