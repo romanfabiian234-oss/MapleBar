@@ -42,12 +42,14 @@ class MauseBotUpdatePolicyTests(unittest.TestCase):
         item = ET.fromstring(data).find("./channel/item")
         self.assertEqual(item.findtext(f"{{{updates.SPARKLE}}}channel"), "beta")
 
-    def test_old_and_duplicate_build_numbers_are_rejected(self):
-        feed = updates.appcast_with(BASE_FEED, metadata(build=10))
-        for build in (9, 10):
-            with self.subTest(build=build), self.assertRaisesRegex(
-                AssertionError, "Build number must exceed"):
-                updates.appcast_with(feed, metadata("1.0.2", build))
+    def test_repeated_release_is_idempotent_but_modified_or_old_builds_fail(self):
+        release = metadata(build=10)
+        feed = updates.appcast_with(BASE_FEED, release)
+        self.assertEqual(updates.appcast_with(feed, release), feed)
+        with self.assertRaisesRegex(AssertionError, "Build number must exceed"):
+            updates.appcast_with(feed, metadata("1.0.2", 9))
+        with self.assertRaisesRegex(AssertionError, "different signed contents"):
+            updates.appcast_with(feed, metadata("1.0.2", 10))
 
     def test_fork_identity_rejects_upstream_key_and_bundle(self):
         values = {
