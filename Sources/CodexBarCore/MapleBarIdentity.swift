@@ -7,13 +7,18 @@ public enum MapleBarIdentity {
     public static let displayName = "MapleBar"
 
     /// Only app-owned persistence. Codex and other providers retain their own data.
+    public static func storageName(for bundleID: String?) -> String {
+        self.matches(bundleID) ? "MapleBar" : "CodexBar"
+    }
+
     public static var storageName: String {
-        self.isMapleBar ? "MapleBar" : "CodexBar"
+        self.storageName(for: Bundle.main.bundleIdentifier)
     }
 
     public static var historyStorageName: String {
         self.isMapleBar ? "com.romanfabiian.maplebar" : "com.steipete.codexbar"
     }
+
     public static let cacheService = "com.romanfabiian.maplebar.cache"
     public static let keychainService = "com.romanfabiian.MapleBar"
 

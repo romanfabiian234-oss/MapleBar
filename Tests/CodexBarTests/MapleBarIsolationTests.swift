@@ -10,6 +10,8 @@ struct MapleBarIsolationTests {
         #expect(!MapleBarIdentity.matches("com.steipete.codexbar"))
         #expect(!MapleBarIdentity.matches("com.steipete.codexbar.debug"))
         #expect(!MapleBarIdentity.matches(nil))
+        #expect(MapleBarIdentity.storageName(for: MapleBarIdentity.bundleID) == "MapleBar")
+        #expect(MapleBarIdentity.storageName(for: "com.steipete.codexbar") == "CodexBar")
     }
 
     @Test
