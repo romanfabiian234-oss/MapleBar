@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The SwiftPM dSYM remains CodexBar until source target modules are migrated.
 APP_NAME="CodexBar"
-if [[ "${MOUSEBOT_RELEASE:-0}" == "1" && -z "${APP_IDENTITY:-}" ]]; then
-  echo "ERROR: MauseBot signing requires its own explicit Developer ID identity." >&2
+APP_BUNDLE="MapleBar.app"
+APP_EXECUTABLE="MapleBar"
+if [[ -z "${APP_IDENTITY:-}" || "$APP_IDENTITY" == "Developer ID Application: Peter Steinberger (Y5PE65HELJ)" ]]; then
+  echo "ERROR: MapleBar signing requires an explicit independent Developer ID." >&2
   exit 1
 fi
-APP_IDENTITY="${APP_IDENTITY:-Developer ID Application: Peter Steinberger (Y5PE65HELJ)}"
-APP_BUNDLE="CodexBar.app"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/version.env"
 source "$ROOT/Scripts/release_artifacts.sh"
@@ -26,6 +27,7 @@ verify_distribution_policy() {
 # Allow building a universal binary if ARCHES is provided; default to universal (arm64 + x86_64).
 ARCHES_VALUE=${ARCHES:-"arm64 x86_64"}
 ZIP_NAME=$(codexbar_app_zip_name "$MARKETING_VERSION" "$ARCHES_VALUE")
+ZIP_NAME="${ZIP_NAME/CodexBar/MapleBar}"
 DSYM_ZIP=$(codexbar_dsym_zip_name "$MARKETING_VERSION" "$ARCHES_VALUE")
 
 NOTARYTOOL_OPTIONS=(--wait)
@@ -143,7 +145,7 @@ if [[ ! -d "$DSYM_PATH" ]]; then
   exit 1
 fi
 codexbar_verify_dsym_matches_binary \
-  "$APP_BUNDLE/Contents/MacOS/$APP_NAME" \
+  "$APP_BUNDLE/Contents/MacOS/$APP_EXECUTABLE" \
   "$DSYM_PATH/Contents/Resources/DWARF/$APP_NAME" \
   "${ARCH_LIST[@]}"
 "$DITTO_BIN" --norsrc -c -k --keepParent "$DSYM_PATH" "$DSYM_ZIP"

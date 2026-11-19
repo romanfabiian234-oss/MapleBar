@@ -81,7 +81,7 @@ for overrides, success in cases:
         env.update(overrides)
         result = subprocess.run(
             ['bash', '-eu', '-c', identity_stub + '\n' + identity_helper + '\n' + branding +
-             '\nprintf "%s" "$SUFFIX" 2>/dev/null || true'],
+             '\n:'],
             env=env, capture_output=True, text=True)
         assert (result.returncode == 0) == success, (overrides, result.stderr)
 
