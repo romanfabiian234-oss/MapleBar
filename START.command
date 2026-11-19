@@ -6,11 +6,9 @@ APP="$ROOT/MapleBar.app"
 BIN="$APP/Contents/MacOS/MapleBar"
 
 cd "$ROOT"
-if [[ ! -x "$BIN" ]]; then
-  echo "Building a local MapleBar preview (no installation or system replacement)."
-  env MAPLEBAR_RELEASE=0 MOUSEBOT_RELEASE=0 CODEXBAR_SIGNING=adhoc \
-    bash "$ROOT/Scripts/package_app.sh" debug
-fi
+echo "Building a fresh local MapleBar preview (no installation or system replacement)."
+env MAPLEBAR_RELEASE=0 MOUSEBOT_RELEASE=0 CODEXBAR_SIGNING=adhoc \
+  bash "$ROOT/Scripts/package_app.sh" debug
 
 python3 - "$APP/Contents/Info.plist" <<'PY'
 import plistlib
