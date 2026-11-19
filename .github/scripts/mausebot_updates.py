@@ -49,6 +49,14 @@ def archive_name(version):
     return f"MauseBot-Bar-macos-universal-{version}.zip"
 
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def assert_release_identity():
     key = os.environ.get("MOUSEBOT_SPARKLE_PUBLIC_KEY", "")
     assert key and key != UPSTREAM_KEY, "Set a new, fork-owned Sparkle public key"
@@ -139,7 +147,7 @@ def prepare():
         "tag": release_tag(version),
         "archive": archive.name,
         "length": archive.stat().st_size,
-        "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "sha256": sha256_file(archive),
         "signature": match[1],
         "publicKey": key,
     }
@@ -208,7 +216,7 @@ def publish():
     assert info["tag"] == release_tag(version) and info["archive"] == archive.name
     assert info["publicKey"] == os.environ["MOUSEBOT_SPARKLE_PUBLIC_KEY"]
     assert archive.stat().st_size == info["length"]
-    assert hashlib.sha256(archive.read_bytes()).hexdigest() == info["sha256"]
+    assert sha256_file(archive) == info["sha256"]
     assert re.fullmatch(r"[A-Za-z0-9+/=]+", info["signature"])
 
     feed = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", updates_token)
@@ -225,7 +233,7 @@ def publish():
                 "--pattern", archive.name, "--dir", tmp, token=updates_token)
             downloaded = Path(tmp) / archive.name
             assert downloaded.is_file()
-            assert hashlib.sha256(downloaded.read_bytes()).hexdigest() == info["sha256"], (
+            assert sha256_file(downloaded) == info["sha256"], (
                 "Existing public release asset differs; refusing overwrite")
         else:
             command = ["gh", "release", "create", info["tag"], str(archive),
