@@ -46,7 +46,9 @@ enum CodexBarEntryPoint {
             return
         }
         if MapleBarIdentity.isMapleBar {
-            // First preview: no credential reads/writes in legacy providers or first-party caches.
+            // Child CLI helpers must inherit the isolated config path and Keychain policy.
+            setenv("CODEXBAR_CONFIG", MapleBarIdentity.configURL().path, 1)
+            setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)
             KeychainAccessGate.forceDisabledForProcess(reason: "MapleBar preview: isolated Keychain")
         } else {
             TerminalLauncher().cleanUpAbandonedConfigs()
