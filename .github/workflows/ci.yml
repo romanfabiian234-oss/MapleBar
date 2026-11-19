@@ -110,6 +110,9 @@ jobs:
       - name: Lint
         run: ./Scripts/lint.sh lint-linux
 
+      - name: Validate independent MauseBot signed update policy
+        run: python3 -m unittest discover -s .github/scripts -p 'test_mausebot_updates.py' -v
+
   swift-test-macos:
     needs: changes
     if: ${{ needs.changes.outputs.macos-tests == 'true' && needs.changes.outputs.macos-tests-deferred != 'true' }}
