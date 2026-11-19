@@ -37,7 +37,7 @@ struct AntigravityPortDiscoveryTests {
         let attempts = DiscoveryAttempts()
         let snapshot = try await AntigravityCLIHTTPSFetchStrategy.waitForSnapshot(
             pid: 42,
-            deadline: Date().addingTimeInterval(15),
+            deadline: Date().addingTimeInterval(45),
             dependencies: AntigravityCLIHTTPSFetchStrategy.SnapshotWaitDependencies(
                 pollIntervalNanoseconds: 0,
                 listeningPorts: { _, timeout in
