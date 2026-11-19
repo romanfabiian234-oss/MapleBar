@@ -1,5 +1,7 @@
 import base64
 import os
+from pathlib import Path
+import subprocess
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -50,6 +52,41 @@ class MauseBotUpdatePolicyTests(unittest.TestCase):
             updates.appcast_with(feed, metadata("1.0.2", 9))
         with self.assertRaisesRegex(AssertionError, "different signed contents"):
             updates.appcast_with(feed, metadata("1.0.2", 10))
+
+    def test_packager_enables_sparkle_only_for_independently_signed_release(self):
+        source = Path("Scripts/package_app.sh").read_text()
+        start = source.index('BUNDLE_ID="com.steipete.codexbar"')
+        end = source.index('WIDGET_BUNDLE_ID=', start)
+        config = source[start:end] + '\\nprintf "%s|%s|%s|%s" "$BUNDLE_ID" "$FEED_URL" "$BUNDLE_DISPLAY_NAME" "$AUTO_CHECKS"'
+        values = {
+            "MOUSEBOT_RELEASE": "1",
+            "SIGNING_MODE": "identity",
+            "LOWER_CONF": "release",
+            "MOUSEBOT_SPARKLE_PUBLIC_KEY": base64.b64encode(bytes(range(32))).decode(),
+            "MOUSEBOT_BUNDLE_ID": "com.romanfabiian.mausebotbar",
+            "MOUSEBOT_FEED_URL": "https://example.org/appcast.xml",
+        }
+
+        def invoke(**overrides):
+            return subprocess.run(
+                ["bash", "-eu", "-c", config], capture_output=True, text=True,
+                env={**os.environ, **values, **overrides})
+
+        result = invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            "com.romanfabiian.mausebotbar|https://example.org/appcast.xml|MauseBot Bar|true")
+        for override in (
+            {"SIGNING_MODE": "adhoc"},
+            {"LOWER_CONF": "debug"},
+            {"MOUSEBOT_FEED_URL": "http://example.org/unsafe.xml"},
+            {"MOUSEBOT_BUNDLE_ID": "com.steipete.codexbar"},
+            {"MOUSEBOT_SPARKLE_PUBLIC_KEY": updates.UPSTREAM_KEY},
+            {"MOUSEBOT_SPARKLE_PUBLIC_KEY": "invalid"},
+        ):
+            with self.subTest(override=override):
+                self.assertNotEqual(invoke(**override).returncode, 0)
 
     def test_fork_identity_rejects_upstream_key_and_bundle(self):
         values = {
