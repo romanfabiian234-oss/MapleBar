@@ -15,7 +15,8 @@ resolve_package_signing_mode() {
 
 resolve_package_signing_identity() {
   if [[ "$SIGNING_MODE" == "adhoc" ]]; then
-    APP_TEAM_ID="${APP_TEAM_ID:-Y5PE65HELJ}"
+    # An unsigned MapleBar preview must not claim CodexBar's signing team.
+    APP_TEAM_ID="${APP_TEAM_ID:-MAPLEDEV00}"
     return
   fi
 
