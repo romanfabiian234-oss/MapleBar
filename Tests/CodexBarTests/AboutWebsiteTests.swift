@@ -6,23 +6,20 @@ import Testing
 @MainActor
 struct AboutWebsiteTests {
     @Test
-    func `website link matches the published project domain`() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let domain = try String(contentsOf: root.appendingPathComponent("docs/CNAME"), encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        #expect(try Self.websiteURL() == "https://\(domain)")
+    func `about links to the MapleBar repository rather than the upstream website`() throws {
+        let url = try Self.projectURL()
+        #expect(url == "https://github.com/romanfabiian234-oss/mausebot-bar")
+        #expect(!url.contains("codexbar.app"))
     }
 
     @Test
-    func `about links render without opening a browser`() throws {
+    func `about project link renders without opening a browser`() throws {
         guard let directory = ProcessInfo.processInfo.environment["CODEXBAR_ABOUT_WEBSITE_PROOF_DIR"] else { return }
         try CodexBarLocalizationOverride.$appLanguage.withValue("en") {
-            let url = try Self.websiteURL()
+            let url = try Self.projectURL()
             let renderer = ImageRenderer(content: VStack(alignment: .leading, spacing: 16) {
-                AboutLinkRow(icon: "globe", title: L("link_website"), url: url)
+                AboutLinkRow(icon: "chevron.left.slash.chevron.right", title: L("link_github"), url: url)
                 Divider()
-                Text("Configured destination (proof annotation)").font(.caption)
                 Text(url).font(.system(.body, design: .monospaced))
             }
             .padding(24)
@@ -38,13 +35,13 @@ struct AboutWebsiteTests {
         }
     }
 
-    private static func websiteURL() throws -> String {
+    private static func projectURL() throws -> String {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(
             contentsOf: root.appendingPathComponent("Sources/CodexBar/Settings/PreferencesAboutPane.swift"),
             encoding: .utf8)
-        let pattern = #"title:\s*L\("link_website"\),\s*url:\s*"([^"]+)""#
+        let pattern = #"title:\s*L\("link_github"\),\s*url:\s*"([^"]+)""#
         let regex = try NSRegularExpression(pattern: pattern)
         let match = try #require(regex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)))
         let range = try #require(Range(match.range(at: 1), in: source))

@@ -25,7 +25,7 @@ struct AgentMonitorWindowSmokeTests {
         let window = try #require(controller.window)
         defer { controller.close() }
 
-        #expect(window.identifier?.rawValue == "com.codexbar.agent-monitor")
+        #expect(window.identifier?.rawValue == "com.romanfabiian.maplebar.agent-monitor")
         #expect(window.contentViewController != nil)
         #expect(!window.isReleasedWhenClosed)
 
