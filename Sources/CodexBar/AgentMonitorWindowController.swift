@@ -297,7 +297,7 @@ final class AgentMonitorWindowController: NSWindowController, NSWindowDelegate {
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false)
-        window.identifier = NSUserInterfaceItemIdentifier("com.codexbar.agent-monitor")
+        window.identifier = NSUserInterfaceItemIdentifier("com.romanfabiian.maplebar.agent-monitor")
         window.title = "Монитор агентов"
         window.isReleasedWhenClosed = false
         window.isRestorable = false

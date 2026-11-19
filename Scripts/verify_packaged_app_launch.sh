@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-APP_BUNDLE="${1:?usage: verify_packaged_app_launch.sh /path/to/CodexBar.app}"
+APP_BUNDLE="${1:?usage: verify_packaged_app_launch.sh /path/to/MapleBar.app}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 SMOKE_SECONDS="${CODEXBAR_LAUNCH_SMOKE_SECONDS:-6}"
@@ -29,7 +29,7 @@ if [[ "${CODEXBAR_SKIP_LAUNCH_SMOKE:-0}" == "1" ]]; then
   exit 0
 fi
 
-if [[ ! -x "$APP_BUNDLE/Contents/MacOS/CodexBar" ]]; then
+if [[ ! -x "$APP_BUNDLE/Contents/MacOS/MapleBar" ]]; then
   echo "ERROR: Launch smoke check: missing executable in ${APP_BUNDLE}" >&2
   exit 1
 fi
@@ -77,9 +77,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-cp -R "$APP_BUNDLE" "$SMOKE_DIR/CodexBar.app"
-SMOKE_BIN="$SMOKE_DIR/CodexBar.app/Contents/MacOS/CodexBar"
-CLI_BIN="$SMOKE_DIR/CodexBar.app/Contents/Helpers/CodexBarCLI"
+cp -R "$APP_BUNDLE" "$SMOKE_DIR/MapleBar.app"
+SMOKE_BIN="$SMOKE_DIR/MapleBar.app/Contents/MacOS/MapleBar"
+CLI_BIN="$SMOKE_DIR/MapleBar.app/Contents/Helpers/CodexBarCLI"
 CLI_SYMLINK_DIR="$SMOKE_DIR/bin"
 CLI_SYMLINK="$CLI_SYMLINK_DIR/codexbar"
 SMOKE_LOG="$SMOKE_DIR/launch.log"
@@ -89,8 +89,8 @@ CLI_SYMLINK_PROBE_LOG="$SMOKE_DIR/cli-symlink-probe.log"
 mkdir -p "$CLI_SYMLINK_DIR"
 ln -s "$CLI_BIN" "$CLI_SYMLINK"
 SMOKE_HOME="$SMOKE_DIR/home"
-mkdir -p "$SMOKE_HOME/.config" "$SMOKE_DIR/tmp"
-cat > "$SMOKE_HOME/config.json" <<'JSON'
+mkdir -p "$SMOKE_HOME/.config/maplebar" "$SMOKE_DIR/tmp"
+cat > "$SMOKE_HOME/.config/maplebar/config.json" <<'JSON'
 {"providers":[{"id":"codex","enabled":false},{"id":"claude","enabled":false}]}
 JSON
 SMOKE_ENV=(/usr/bin/env -i
@@ -99,7 +99,7 @@ SMOKE_ENV=(/usr/bin/env -i
   "CFFIXED_USER_HOME=$SMOKE_HOME"
   "XDG_CONFIG_HOME=$SMOKE_HOME/.config"
   "TMPDIR=$SMOKE_DIR/tmp/"
-  "CODEXBAR_CONFIG=$SMOKE_HOME/config.json"
+  "CODEXBAR_CONFIG=$SMOKE_HOME/.config/maplebar/config.json"
   "SWIFT_TESTING=1"
   "CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS=1"
   "CODEXBAR_TEST_CODEX_FILE_ISOLATION=1"
@@ -221,7 +221,7 @@ log "Launch smoke check: resource probe OK."
 
 # The ordinary launch below intentionally suppresses background work. This separate
 # cold process must reach real WebKit enumeration, with only a synthetic named store.
-mkdir -p "$SMOKE_HOME/Library/WebKit/com.steipete.codexbar/WebsiteDataStore/11111111-1111-4111-8111-111111111111"
+mkdir -p "$SMOKE_HOME/Library/WebKit/com.romanfabiian.maplebar/WebsiteDataStore/11111111-1111-4111-8111-111111111111"
 log "Launch smoke check: probing cold WebKit cache maintenance."
 (
   cd "$SMOKE_DIR"
