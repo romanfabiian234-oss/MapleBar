@@ -2,6 +2,10 @@
 set -euo pipefail
 
 APP_NAME="CodexBar"
+if [[ "${MOUSEBOT_RELEASE:-0}" == "1" && -z "${APP_IDENTITY:-}" ]]; then
+  echo "ERROR: MauseBot signing requires its own explicit Developer ID identity." >&2
+  exit 1
+fi
 APP_IDENTITY="${APP_IDENTITY:-Developer ID Application: Peter Steinberger (Y5PE65HELJ)}"
 APP_BUNDLE="CodexBar.app"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

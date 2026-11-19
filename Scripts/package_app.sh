@@ -277,7 +277,29 @@ fi
 
 BUNDLE_ID="com.steipete.codexbar"
 FEED_URL="https://raw.githubusercontent.com/steipete/CodexBar/main/appcast.xml"
+SPARKLE_PUBLIC_KEY="AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI="
+BUNDLE_DISPLAY_NAME="CodexBar"
 AUTO_CHECKS=true
+if [[ "${MOUSEBOT_RELEASE:-0}" == "1" ]]; then
+  # Release-only, independent identity and update channel. Never trust upstream's signing key.
+  if [[ "$SIGNING_MODE" != "identity" || "$LOWER_CONF" != "release" ]]; then
+    echo "ERROR: MauseBot updates require an identity-signed release build." >&2
+    exit 1
+  fi
+  BUNDLE_ID="${MOUSEBOT_BUNDLE_ID:?Missing MOUSEBOT_BUNDLE_ID}"
+  FEED_URL="${MOUSEBOT_FEED_URL:?Missing MOUSEBOT_FEED_URL}"
+  SPARKLE_PUBLIC_KEY="${MOUSEBOT_SPARKLE_PUBLIC_KEY:?Missing MOUSEBOT_SPARKLE_PUBLIC_KEY}"
+  if [[ "$BUNDLE_ID" == com.steipete.codexbar* || "$SPARKLE_PUBLIC_KEY" == "AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI=" ||
+        "$FEED_URL" != https://* ]]; then
+    echo "ERROR: MauseBot requires its own bundle ID, Sparkle key, and HTTPS feed." >&2
+    exit 1
+  fi
+  if ! printf '%s' "$SPARKLE_PUBLIC_KEY" | base64 --decode 2>/dev/null | wc -c | grep -qx '32'; then
+    echo "ERROR: MauseBot Sparkle public key must encode exactly 32 bytes." >&2
+    exit 1
+  fi
+  BUNDLE_DISPLAY_NAME="MauseBot Bar"
+fi
 if [[ "$LOWER_CONF" == "debug" ]]; then
   BUNDLE_ID="com.steipete.codexbar.debug"
   FEED_URL=""
@@ -364,8 +386,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>CodexBar</string>
-    <key>CFBundleDisplayName</key><string>CodexBar</string>
+    <key>CFBundleName</key><string>${BUNDLE_DISPLAY_NAME}</string>
+    <key>CFBundleDisplayName</key><string>${BUNDLE_DISPLAY_NAME}</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
     <key>CFBundleExecutable</key><string>CodexBar</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -380,7 +402,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>Icon</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Peter Steinberger. MIT License.</string>
     <key>SUFeedURL</key><string>${FEED_URL}</string>
-    <key>SUPublicEDKey</key><string>AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI=</string>
+    <key>SUPublicEDKey</key><string>${SPARKLE_PUBLIC_KEY}</string>
     <key>SUEnableAutomaticChecks</key><${AUTO_CHECKS}/>
     <key>SUAutomaticallyUpdate</key><true/>
     <key>CodexBuildTimestamp</key><string>${BUILD_TIMESTAMP}</string>
