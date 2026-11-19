@@ -171,8 +171,13 @@ function imageReferences(repoRoot, imageHash) {
   ]) {
     index = replaceTagAttribute(index, "meta", (attrs) => attrs[attribute] === name, "content", imageURL, name);
   }
+  const readmeSource = fs.readFileSync(path.join(repoRoot, "README.md"), "utf8");
+  // The fork README does not advertise the original CodexBar website.
+  if (!/<img\b[^>]*\bsrc=["']docs\/social\.png(?:[?#]|["'])/i.test(readmeSource)) {
+    return { "docs/index.html": index };
+  }
   const readme = replaceTagAttribute(
-    fs.readFileSync(path.join(repoRoot, "README.md"), "utf8"),
+    readmeSource,
     "img",
     (attrs) => /^docs\/social\.png(?:[?#]|$)/.test(attrs.src ?? ""),
     "src",

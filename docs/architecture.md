@@ -7,6 +7,30 @@ read_when:
 
 # Architecture overview
 
+## MauseBot Bar extension
+
+The codebase is still primarily CodexBar. Fork additions are isolated to existing
+app, core and release boundaries instead of creating a parallel agent or usage service.
+
+- `AgentMonitorWindowController` (SwiftUI/AppKit) owns the optional monitor window and its lifecycle.
+- `AgentSessionsStore` retains discovery. Selecting a Codex session loads completed events
+  through the shared `SessionToolActivityStore`; it does not replay tool calls.
+- Exact-session usage comes from Codex Workspaces' existing cached index. The monitor
+  listens to in-process index publications only while open and debounces cache reads.
+- `GitWorktreeReader` runs read-only work off the main actor. Recursive FSEvents are
+  active only while the monitor is visible, with a slow reconciliation fallback.
+- MauseBot distribution is isolated with an opt-in release configuration, fork-specific
+  bundle identifier, Ed25519 signing key, public binary-only feed and version checks.
+  Normal debug/unverified builds cannot use that feed.
+
+**Known limitations:** the executable and several runtime/config paths still use
+`CodexBar` naming. Git status does not establish which agent edited a file, costs are
+historical estimates, and cross-process update notifications are not supported.
+A signed, notarized MauseBot release and real-world update/rollback testing remain
+unverified; see [MauseBot updates](MAUSEBOT_UPDATES.md).
+
+## Upstream architecture
+
 ## Modules
 - `Sources/CodexBarCore`: fetch + parse (Codex RPC, PTY runner, Claude probes, OpenAI web scraping, status polling).
 - `Sources/CodexBar`: state + UI (UsageStore, SettingsStore, StatusItemController, menus, icon rendering).
