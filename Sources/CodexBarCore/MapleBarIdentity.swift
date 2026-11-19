@@ -27,7 +27,8 @@ public enum MapleBarIdentity {
     }
 
     public static var isMapleBar: Bool {
-        self.matches(Bundle.main.bundleIdentifier)
+        self.matches(Bundle.main.bundleIdentifier) ||
+            ProcessInfo.processInfo.environment["MAPLEBAR_APP_CONTEXT"] == "1"
     }
 
     public static func configURL(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {

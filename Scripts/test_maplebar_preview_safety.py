@@ -28,6 +28,7 @@ assert 'open "$APP"' in launcher
 assert "com.romanfabiian.maplebar.debug" in start
 assert "SUAutomaticallyUpdate" in start
 assert 'KeychainAccessGate.forceDisabledForProcess' in app
+assert 'setenv("MAPLEBAR_APP_CONTEXT", "1", 1)' in app
 assert 'setenv("CODEXBAR_CONFIG", MapleBarIdentity.configURL().path, 1)' in app
 assert 'setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)' in app
 assert 'bundleID = "com.romanfabiian.maplebar"' in identity
