@@ -23,8 +23,10 @@ app, core and release boundaries instead of creating a parallel agent or usage s
   bundle identifier, Ed25519 signing key, public binary-only feed and version checks.
   Normal debug/unverified builds cannot use that feed.
 
-**Known limitations:** the executable and several runtime/config paths still use
-`CodexBar` naming. Git status does not establish which agent edited a file, costs are
+**Known limitations:** the packaged executable is now `MapleBar`, but internal SwiftPM
+modules, helper binaries and some legacy provider integration identifiers retain
+`CodexBar` names until compatibility can be verified. First preview builds isolate
+configuration and disable Keychain access. Git status does not establish which agent edited a file, costs are
 historical estimates, and cross-process update notifications are not supported.
 A signed, notarized MapleBar release and real-world update/rollback testing remain
 unverified; see [MapleBar updates](MAPLEBAR_UPDATES.md).

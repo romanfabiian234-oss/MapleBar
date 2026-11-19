@@ -16,7 +16,7 @@ procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
 - `docs`: release notes and process (`docs/RELEASING.md`, screenshots). Root-level zips/appcast are generated artifacts—avoid editing except during releases.
 
 ## Build, Test, Run
-- Dev loop: `./Scripts/compile_and_run.sh` kills old instances, builds, packages, relaunches `CodexBar.app`, and confirms it stays running; add `--test` for the sharded full suite.
+- Dev preview: `./START.command` verifies and launches only this checkout's `MapleBar.app`; `./Scripts/compile_and_run.sh` stops only this checkout's MapleBar path (not other CodexBar processes). Add `--test` for the sharded full suite. No preview may access old Keychain credentials or enable updates.
 - Quick build/test: `swift build` (debug) or `swift build -c release`; `make test` for the sharded full suite.
 - Release publication is owned by `.github/workflows/release.yml`; use its default dry-run dispatch to rehearse. Repo build/signing stays in `Scripts/sign-and-notarize.sh`; see `docs/RELEASING.md`.
 

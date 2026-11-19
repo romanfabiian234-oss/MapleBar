@@ -42,10 +42,14 @@ Requires macOS 14+, Xcode with Swift 6 support, and SwiftPM.
 ```bash
 swift build
 swift test
-./Scripts/package_app.sh
+./START.command
 ```
 
-**Development builds package as `MapleBar.app` with a separate bundle ID.** Do not replace or kill another installation unintentionally. Run targeted tests before packaging; consult [Development](docs/DEVELOPMENT.md) for project-specific build and testing constraints.
+**First Mac test:** run `./START.command` from a checked-out copy of this PR. It builds a local **MapleBar.app** debug preview if absent, verifies its independent identifier and launches it without installing anything in `/Applications`. The installed CodexBar is not closed or replaced.
+
+The first preview does **not** access Keychain or install Sparkle updates. It uses separate settings, logs and `~/.config/maplebar/config.json`. Provider integrations requiring Keychain may show as unavailable until isolation is fully validated. The original CodexBar project and modules remain attributed under the MIT license.
+
+**Do not use a preview as your daily installation:** GitHub CI and the signed MapleBar release channel still require validation. For build and test constraints, see [Development](docs/DEVELOPMENT.md).
 
 ### Documentation
 
