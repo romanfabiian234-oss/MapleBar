@@ -1,0 +1,51 @@
+import Foundation
+import Testing
+@testable import CodexBarCore
+
+struct MapleBarIsolationTests {
+    @Test
+    func `MapleBar matches only its own application identity`() {
+        #expect(MapleBarIdentity.matches("com.romanfabiian.maplebar"))
+        #expect(MapleBarIdentity.matches("com.romanfabiian.maplebar.debug"))
+        #expect(!MapleBarIdentity.matches("com.steipete.codexbar"))
+        #expect(!MapleBarIdentity.matches("com.steipete.codexbar.debug"))
+        #expect(!MapleBarIdentity.matches(nil))
+    }
+
+    @Test
+    func `MapleBar config ignores upstream paths and inherited overrides`() {
+        let home = URL(fileURLWithPath: "/tmp/maplebar-test-home", isDirectory: true)
+        let old = home.appendingPathComponent(".config/codexbar/config.json")
+        let config = CodexBarConfigStore.defaultURL(
+            home: home,
+            environment: [
+                "CODEXBAR_CONFIG": old.path,
+                "XDG_CONFIG_HOME": home.appendingPathComponent(".config").path,
+            ],
+            isMapleBar: true)
+        #expect(config == home.appendingPathComponent(".config/maplebar/config.json"))
+        #expect(config != old)
+    }
+
+    @Test
+    func `upstream config selection is unchanged outside MapleBar`() {
+        let home = URL(fileURLWithPath: "/tmp/maplebar-test-home", isDirectory: true)
+        let selected = home.appendingPathComponent("custom.json")
+        let resolved = CodexBarConfigStore.defaultURL(
+            home: home,
+            environment: ["CODEXBAR_CONFIG": selected.path],
+            isMapleBar: false)
+        #expect(resolved == selected)
+    }
+
+    @Test
+    func `app groups do not collide with upstream`() {
+        let maple = AppGroupSupport.currentGroupID(
+            teamID: "TESTTEAM01", bundleID: MapleBarIdentity.bundleID)
+        let legacy = AppGroupSupport.currentGroupID(
+            teamID: "TESTTEAM01", bundleID: "com.steipete.codexbar")
+        #expect(maple == "TESTTEAM01.com.romanfabiian.maplebar")
+        #expect(maple != legacy)
+    }
+
+}
