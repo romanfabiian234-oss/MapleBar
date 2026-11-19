@@ -63,8 +63,6 @@ class MapleBarUpdatePolicyTests(unittest.TestCase):
             "SIGNING_MODE": "identity",
             "LOWER_CONF": "release",
             "APP_IDENTITY": "Developer ID Application: Fixture (NEWTEAM001)",
-            "SIGNING_MODE": "identity",
-            "LOWER_CONF": "release",
             "MAPLEBAR_SPARKLE_PUBLIC_KEY": base64.b64encode(bytes(range(32))).decode(),
             "MAPLEBAR_BUNDLE_ID": "com.romanfabiian.maplebar",
             "MAPLEBAR_FEED_URL": "https://example.org/appcast.xml",
@@ -106,7 +104,7 @@ class MapleBarUpdatePolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "fork-owned"):
                 updates.assert_release_identity()
         with patch.dict(os.environ, {**values, "MAPLEBAR_BUNDLE_ID": "com.steipete.codexbar"}):
-            with self.assertRaisesRegex(AssertionError, "upstream bundle"):
+            with self.assertRaisesRegex(AssertionError, "bundle ID mismatch"):
                 updates.assert_release_identity()
         with patch.dict(os.environ, {**values, "MAPLEBAR_TEAM_ID": "Y5PE65HELJ"}):
             with self.assertRaises(AssertionError):
