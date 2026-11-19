@@ -154,6 +154,18 @@ def appcast_with(previous, info):
     version_key = f"{{{SPARKLE}}}version"
     existing = [(int(n.text), item) for item in channel.findall("item")
                 if (n := item.find(version_key)) is not None and n.text and n.text.isdecimal()]
+    for old_build, old_item in existing:
+        if old_build != info["build"]:
+            continue
+        enclosure = old_item.find("enclosure")
+        expected_url = (
+            f'https://github.com/{UPDATES}/releases/download/{info["tag"]}/{info["archive"]}')
+        if (enclosure is not None
+                and enclosure.get("url") == expected_url
+                and enclosure.get(f"{{{SPARKLE}}}edSignature") == info["signature"]
+                and enclosure.get("length") == str(info["length"])):
+            return previous if isinstance(previous, bytes) else previous.encode()
+        raise AssertionError("Existing build number has different signed contents")
     assert not existing or info["build"] > max(n for n, _ in existing), (
         "Build number must exceed every existing public Sparkle build")
     item = ET.Element("item")
@@ -224,10 +236,11 @@ def publish():
                 command.append("--prerelease")
             run(*command, token=updates_token)
     # GitHub Contents API uses the previous blob SHA as a concurrency guard.
-    run("gh", "api", f"repos/{UPDATES}/contents/appcast.xml", "--method", "PUT",
-        "-f", "branch=main", "-f", f"sha={feed['sha']}",
-        "-f", f"message=chore: publish signed {info['tag']} update",
-        "-f", "content=" + base64.b64encode(candidate).decode(), token=updates_token)
+    if candidate != original:
+        run("gh", "api", f"repos/{UPDATES}/contents/appcast.xml", "--method", "PUT",
+            "-f", "branch=main", "-f", f"sha={feed['sha']}",
+            "-f", f"message=chore: publish signed {info['tag']} update",
+            "-f", "content=" + base64.b64encode(candidate).decode(), token=updates_token)
     current = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", updates_token)
     assert base64.b64decode(current["content"]) == candidate, "Published feed verification failed"
     print(f"Published verified MauseBot Bar {version} update to {UPDATES}")
