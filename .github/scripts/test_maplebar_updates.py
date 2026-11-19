@@ -57,7 +57,7 @@ class MapleBarUpdatePolicyTests(unittest.TestCase):
         source = Path("Scripts/package_app.sh").read_text()
         start = source.index('# The SwiftPM module/executable target is retained')
         end = source.index('WIDGET_BUNDLE_ID=', start)
-        config = source[start:end] + '\\nprintf "%s|%s|%s|%s" "$BUNDLE_ID" "$FEED_URL" "$BUNDLE_DISPLAY_NAME" "$AUTO_CHECKS"'
+        config = "\n".join((source[start:end], 'printf "%s|%s|%s|%s" "$BUNDLE_ID" "$FEED_URL" "$BUNDLE_DISPLAY_NAME" "$AUTO_CHECKS"'))
         values = {
             "MAPLEBAR_RELEASE": "1",
             "SIGNING_MODE": "identity",
