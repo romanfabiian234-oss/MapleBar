@@ -8,7 +8,8 @@ BIN="$APP/Contents/MacOS/MapleBar"
 cd "$ROOT"
 if [[ ! -x "$BIN" ]]; then
   echo "Building a local MapleBar preview (no installation or system replacement)."
-  bash "$ROOT/Scripts/package_app.sh" debug
+  env MAPLEBAR_RELEASE=0 MOUSEBOT_RELEASE=0 CODEXBAR_SIGNING=adhoc \
+    bash "$ROOT/Scripts/package_app.sh" debug
 fi
 
 python3 - "$APP/Contents/Info.plist" <<'PY'
