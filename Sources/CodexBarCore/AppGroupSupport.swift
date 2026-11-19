@@ -40,7 +40,7 @@ public enum AppGroupSupport {
     }
 
     static func currentGroupID(teamID: String, bundleID: String?) -> String {
-        if MapleBarIdentity.matches(bundleID) {
+        if MapleBarIdentity.matches(bundleID) || (bundleID == nil && MapleBarIdentity.isMapleBar) {
             return "\(teamID).\(bundleID ?? MapleBarIdentity.bundleID)"
         }
         let base = "\(teamID).com.steipete.codexbar"
@@ -144,7 +144,7 @@ public enum AppGroupSupport {
         -> MigrationResult
     {
         // An independent fork must never read or copy the upstream app-group data.
-        if MapleBarIdentity.matches(bundleID) {
+        if MapleBarIdentity.matches(bundleID) || (bundleID == nil && MapleBarIdentity.isMapleBar) {
             return MigrationResult(status: .noChangesNeeded)
         }
         if standardDefaults.integer(forKey: self.migrationVersionKey) >= self.migrationVersion {
