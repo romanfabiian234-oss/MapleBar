@@ -7,7 +7,7 @@ read_when:
 
 # Architecture overview
 
-## MauseBot Bar extension
+## MapleBar extension
 
 The codebase is still primarily CodexBar. Fork additions are isolated to existing
 app, core and release boundaries instead of creating a parallel agent or usage service.
@@ -19,15 +19,15 @@ app, core and release boundaries instead of creating a parallel agent or usage s
   listens to in-process index publications only while open and debounces cache reads.
 - `GitWorktreeReader` runs read-only work off the main actor. Recursive FSEvents are
   active only while the monitor is visible, with a slow reconciliation fallback.
-- MauseBot distribution is isolated with an opt-in release configuration, fork-specific
+- MapleBar distribution is isolated with an opt-in release configuration, fork-specific
   bundle identifier, Ed25519 signing key, public binary-only feed and version checks.
   Normal debug/unverified builds cannot use that feed.
 
 **Known limitations:** the executable and several runtime/config paths still use
 `CodexBar` naming. Git status does not establish which agent edited a file, costs are
 historical estimates, and cross-process update notifications are not supported.
-A signed, notarized MauseBot release and real-world update/rollback testing remain
-unverified; see [MauseBot updates](MAUSEBOT_UPDATES.md).
+A signed, notarized MapleBar release and real-world update/rollback testing remain
+unverified; see [MapleBar updates](MAPLEBAR_UPDATES.md).
 
 ## Upstream architecture
 

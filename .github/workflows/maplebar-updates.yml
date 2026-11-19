@@ -1,13 +1,13 @@
-name: MauseBot Bar signed macOS updates
+name: MapleBar signed macOS updates
 
 on:
   push:
     tags:
-      - 'mausebot-v*'
+      - 'maplebar-v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing mausebot-vX.Y.Z tag to build and verify (no publication)'
+        description: 'Existing maplebar-vX.Y.Z tag to build and verify (no publication)'
         type: string
         required: true
 
@@ -16,17 +16,17 @@ permissions:
   actions: read
 
 concurrency:
-  group: mausebot-update-${{ inputs.tag || github.ref_name }}
+  group: maplebar-update-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
-  MOUSEBOT_UPDATES_REPO: romanfabiian234-oss/mausebot-bar-updates
-  MOUSEBOT_BUNDLE_ID: ${{ vars.MOUSEBOT_BUNDLE_ID || 'com.romanfabiian.mausebotbar' }}
-  MOUSEBOT_SPARKLE_PUBLIC_KEY: ${{ vars.MOUSEBOT_SPARKLE_PUBLIC_KEY }}
-  MOUSEBOT_APP_IDENTITY: ${{ vars.MOUSEBOT_APP_IDENTITY }}
-  MOUSEBOT_TEAM_ID: ${{ vars.MOUSEBOT_TEAM_ID }}
-  MOUSEBOT_FEED_URL: https://raw.githubusercontent.com/romanfabiian234-oss/mausebot-bar-updates/main/appcast.xml
+  MAPLEBAR_UPDATES_REPO: romanfabiian234-oss/maplebar-updates
+  MAPLEBAR_BUNDLE_ID: ${{ vars.MAPLEBAR_BUNDLE_ID || 'com.romanfabiian.maplebar' }}
+  MAPLEBAR_SPARKLE_PUBLIC_KEY: ${{ vars.MAPLEBAR_SPARKLE_PUBLIC_KEY }}
+  MAPLEBAR_APP_IDENTITY: ${{ vars.MAPLEBAR_APP_IDENTITY }}
+  MAPLEBAR_TEAM_ID: ${{ vars.MAPLEBAR_TEAM_ID }}
+  MAPLEBAR_FEED_URL: https://raw.githubusercontent.com/romanfabiian234-oss/maplebar-updates/main/appcast.xml
 
 jobs:
   validate:
@@ -41,14 +41,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test update policy and feed generation
-        run: python3 -m unittest discover -s .github/scripts -p 'test_mausebot_updates.py' -v
+        run: python3 -m unittest discover -s .github/scripts -p 'test_maplebar_updates.py' -v
       - name: Require a matching version tag and successful push CI on main
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/mausebot_updates.py validate
+          python3 .github/scripts/maplebar_updates.py validate
           echo "sha=$(git rev-list -n 1 "$RELEASE_TAG")" >> "$GITHUB_OUTPUT"
           source version.env
           echo "version=$MARKETING_VERSION" >> "$GITHUB_OUTPUT"
@@ -59,9 +59,9 @@ jobs:
     timeout-minutes: 120
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
-      MOUSEBOT_RELEASE: "1"
-      APP_IDENTITY: ${{ vars.MOUSEBOT_APP_IDENTITY }}
-      APP_TEAM_ID: ${{ vars.MOUSEBOT_TEAM_ID }}
+      MAPLEBAR_RELEASE: "1"
+      APP_IDENTITY: ${{ vars.MAPLEBAR_APP_IDENTITY }}
+      APP_TEAM_ID: ${{ vars.MAPLEBAR_TEAM_ID }}
       CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS: "3600"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +74,7 @@ jobs:
           python3 - <<'PYCODE'
           import os, sys
           sys.path.insert(0, '.github/scripts')
-          from mausebot_updates import assert_release_identity
+          from maplebar_updates import assert_release_identity
           assert_release_identity()
           PYCODE
       - name: Select Xcode 27 and verify Rosetta
@@ -100,26 +100,26 @@ jobs:
           tar -xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle-bin" ./bin/sign_update
       - name: Import fork Developer ID into ephemeral keychain
         env:
-          MACOS_SIGNING_P12: ${{ secrets.MOUSEBOT_SIGNING_P12 }}
-          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MOUSEBOT_SIGNING_P12_PASSWORD }}
+          MACOS_SIGNING_P12: ${{ secrets.MAPLEBAR_SIGNING_P12 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MAPLEBAR_SIGNING_P12_PASSWORD }}
         run: bash .github/scripts/setup-signing.sh
       - name: Build, sign, notarize and staple
         env:
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.MOUSEBOT_ASC_PRIVATE_KEY_P8 }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.MOUSEBOT_ASC_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.MOUSEBOT_ASC_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.MAPLEBAR_ASC_PRIVATE_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.MAPLEBAR_ASC_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.MAPLEBAR_ASC_ISSUER_ID }}
         run: bash Scripts/sign-and-notarize.sh
       - name: Verify independent bundle and Ed25519-sign Sparkle update
         env:
           SPARKLE_SIGN_UPDATE: ${{ runner.temp }}/sparkle-bin/bin/sign_update
-          SPARKLE_PRIVATE_KEY: ${{ secrets.MOUSEBOT_SPARKLE_PRIVATE_KEY }}
-        run: python3 .github/scripts/mausebot_updates.py prepare
+          SPARKLE_PRIVATE_KEY: ${{ secrets.MAPLEBAR_SPARKLE_PRIVATE_KEY }}
+        run: python3 .github/scripts/maplebar_updates.py prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verified-mausebot-${{ needs.validate.outputs.sha }}
+          name: verified-maplebar-${{ needs.validate.outputs.sha }}
           path: |
-            release-assets/MauseBot-Bar-macos-universal-*.zip
-            release-assets/mausebot-update.json
+            release-assets/MapleBar-macos-universal-*.zip
+            release-assets/maplebar-update.json
           if-no-files-found: error
           retention-days: 14
       - name: Remove signing credentials
@@ -142,7 +142,7 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      MOUSEBOT_RELEASE_TOKEN: ${{ secrets.MOUSEBOT_RELEASE_TOKEN }}
+      MAPLEBAR_RELEASE_TOKEN: ${{ secrets.MAPLEBAR_RELEASE_TOKEN }}
       RELEASE_SHA: ${{ needs.validate.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -151,7 +151,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: verified-mausebot-${{ needs.validate.outputs.sha }}
+          name: verified-maplebar-${{ needs.validate.outputs.sha }}
           path: release-assets
       - name: Publish signed artifact and then atomically advance public appcast
-        run: python3 .github/scripts/mausebot_updates.py publish
+        run: python3 .github/scripts/maplebar_updates.py publish

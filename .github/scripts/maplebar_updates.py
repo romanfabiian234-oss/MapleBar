@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signed macOS update handoff for the private MauseBot source and public binary feed."""
+"""Signed macOS update handoff for the private MapleBar source and public binary feed."""
 import base64
 import datetime as dt
 import hashlib
@@ -13,8 +13,8 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-SOURCE = "romanfabiian234-oss/mausebot-bar"
-UPDATES = "romanfabiian234-oss/mausebot-bar-updates"
+SOURCE = os.environ.get("GITHUB_REPOSITORY", "romanfabiian234-oss/mausebot-bar")
+UPDATES = "romanfabiian234-oss/maplebar-updates"
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 UPSTREAM_KEY = "AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI="
 ET.register_namespace("sparkle", SPARKLE)
@@ -42,11 +42,11 @@ def version_info():
 
 
 def release_tag(version):
-    return f"mausebot-v{version}"
+    return f"maplebar-v{version}"
 
 
 def archive_name(version):
-    return f"MauseBot-Bar-macos-universal-{version}.zip"
+    return f"MapleBar-macos-universal-{version}.zip"
 
 
 def sha256_file(path):
@@ -58,15 +58,15 @@ def sha256_file(path):
 
 
 def assert_release_identity():
-    key = os.environ.get("MOUSEBOT_SPARKLE_PUBLIC_KEY", "")
+    key = os.environ.get("MAPLEBAR_SPARKLE_PUBLIC_KEY", "")
     assert key and key != UPSTREAM_KEY, "Set a new, fork-owned Sparkle public key"
     assert len(base64.b64decode(key, validate=True)) == 32, "Sparkle public key must be 32 bytes"
-    bundle_id = os.environ.get("MOUSEBOT_BUNDLE_ID", "")
-    assert re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id)
+    bundle_id = os.environ.get("MAPLEBAR_BUNDLE_ID", "")
+    assert bundle_id == "com.romanfabiian.maplebar", "MapleBar bundle ID mismatch"
     assert not bundle_id.startswith("com.steipete.codexbar"), "Do not reuse upstream bundle ID"
-    assert os.environ.get("MOUSEBOT_APP_IDENTITY", "").startswith("Developer ID Application: ")
-    assert os.environ.get("MOUSEBOT_APP_IDENTITY", "") != "Developer ID Application: Peter Steinberger (Y5PE65HELJ)"
-    assert os.environ.get("MOUSEBOT_TEAM_ID", "") not in ("", "Y5PE65HELJ")
+    assert os.environ.get("MAPLEBAR_APP_IDENTITY", "").startswith("Developer ID Application: ")
+    assert os.environ.get("MAPLEBAR_APP_IDENTITY", "") != "Developer ID Application: Peter Steinberger (Y5PE65HELJ)"
+    assert os.environ.get("MAPLEBAR_TEAM_ID", "") not in ("", "Y5PE65HELJ")
     return key, bundle_id
 
 
@@ -111,14 +111,12 @@ def prepare():
     with tempfile.TemporaryDirectory() as temp:
         unpacked = Path(temp) / "unpacked"
         unpacked.mkdir()
-        run("ditto", "-x", "-k", f"CodexBar-macos-universal-{version}.zip", str(unpacked))
-        old = unpacked / "CodexBar.app"
-        app = unpacked / "MauseBot Bar.app"
-        assert old.is_dir(), "Expected signed app missing"
-        old.rename(app)
+        run("ditto", "-x", "-k", f"MapleBar-macos-universal-{version}.zip", str(unpacked))
+        app = unpacked / "MapleBar.app"
+        assert app.is_dir(), "Expected signed MapleBar.app missing"
         plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         assert plist["CFBundleIdentifier"] == bundle_id
-        assert plist["CFBundleName"] == "MauseBot Bar"
+        assert plist["CFBundleName"] == "MapleBar"
         assert plist["CFBundleVersion"] == str(build)
         assert plist["CFBundleShortVersionString"] == version
         assert plist["SUPublicEDKey"] == key
@@ -126,7 +124,7 @@ def prepare():
         assert plist["SUEnableAutomaticChecks"] and plist["SUAutomaticallyUpdate"]
         requirement = (
             "=anchor apple generic and certificate leaf[subject.OU] = "
-            f'"{os.environ["MOUSEBOT_TEAM_ID"]}" and identifier "{bundle_id}"'
+            f'"{os.environ["MAPLEBAR_TEAM_ID"]}" and identifier "{bundle_id}"'
         )
         run("codesign", "--verify", "--deep", "--strict", "-R", requirement, str(app))
         run("spctl", "--assess", "--type", "execute", str(app))
@@ -151,8 +149,8 @@ def prepare():
         "signature": match[1],
         "publicKey": key,
     }
-    (archive.parent / "mausebot-update.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    print(f"Signed and verified MauseBot update {version} ({build})")
+    (archive.parent / "maplebar-update.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    print(f"Signed and verified MapleBar update {version} ({build})")
 
 
 def appcast_with(previous, info):
@@ -177,7 +175,7 @@ def appcast_with(previous, info):
     assert not existing or info["build"] > max(n for n, _ in existing), (
         "Build number must exceed every existing public Sparkle build")
     item = ET.Element("item")
-    ET.SubElement(item, "title").text = f'MauseBot Bar {info["version"]}'
+    ET.SubElement(item, "title").text = f'MapleBar {info["version"]}'
     ET.SubElement(item, "pubDate").text = dt.datetime.now(dt.timezone.utc).strftime(
         "%a, %d %b %Y %H:%M:%S +0000")
     ET.SubElement(item, version_key).text = str(info["build"])
@@ -203,18 +201,18 @@ def publish():
     assert os.environ["RELEASE_TAG"] == release_tag(version)
     source_sha = os.environ["RELEASE_SHA"]
     source_token = os.environ["GH_TOKEN"]
-    updates_token = os.environ["MOUSEBOT_RELEASE_TOKEN"]
+    updates_token = os.environ["MAPLEBAR_RELEASE_TOKEN"]
     assert gh_json(f"repos/{SOURCE}/branches/main", source_token)["commit"]["sha"] == source_sha, (
         "Main advanced after signing; do not publish a stale build")
     target = gh_json(f"repos/{UPDATES}", updates_token)
     assert target["private"] is False and target["default_branch"] == "main", (
         "The updates-only repository must be public and use main")
     directory = Path("release-assets")
-    info = json.loads((directory / "mausebot-update.json").read_text())
+    info = json.loads((directory / "maplebar-update.json").read_text())
     archive = directory / archive_name(version)
     assert info["version"] == version and info["build"] == build
     assert info["tag"] == release_tag(version) and info["archive"] == archive.name
-    assert info["publicKey"] == os.environ["MOUSEBOT_SPARKLE_PUBLIC_KEY"]
+    assert info["publicKey"] == os.environ["MAPLEBAR_SPARKLE_PUBLIC_KEY"]
     assert archive.stat().st_size == info["length"]
     assert sha256_file(archive) == info["sha256"]
     assert re.fullmatch(r"[A-Za-z0-9+/=]+", info["signature"])
@@ -238,8 +236,8 @@ def publish():
         else:
             command = ["gh", "release", "create", info["tag"], str(archive),
                        "--repo", UPDATES, "--target", "main", "--title",
-                       f'MauseBot Bar {version}', "--notes",
-                       f'Signed, notarized MauseBot Bar {version}.']
+                       f'MapleBar {version}', "--notes",
+                       f'Signed, notarized MapleBar {version}.']
             if "-" in version:
                 command.append("--prerelease")
             run(*command, token=updates_token)
@@ -251,11 +249,11 @@ def publish():
             "-f", "content=" + base64.b64encode(candidate).decode(), token=updates_token)
     current = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", updates_token)
     assert base64.b64decode(current["content"]) == candidate, "Published feed verification failed"
-    print(f"Published verified MauseBot Bar {version} update to {UPDATES}")
+    print(f"Published verified MapleBar {version} update to {UPDATES}")
 
 
 if __name__ == "__main__":
     commands = {"validate": validate, "prepare": prepare, "publish": publish}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
-        sys.exit("Usage: mausebot_updates.py validate|prepare|publish")
+        sys.exit("Usage: maplebar_updates.py validate|prepare|publish")
     commands[sys.argv[1]]()

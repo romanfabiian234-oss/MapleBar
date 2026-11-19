@@ -1,9 +1,9 @@
-# MauseBot Bar — Repository Guidelines
+# MapleBar — Repository Guidelines
 
 The fork reuses upstream CodexBar core and does not yet have an independently verified
 installer. Do not merge into `main`, publish a release or replace an installed
-CodexBar while CI or macOS validation is incomplete. MauseBot's separate signed release
-procedure is in [docs/MAUSEBOT_UPDATES.md](docs/MAUSEBOT_UPDATES.md); upstream
+CodexBar while CI or macOS validation is incomplete. MapleBar's separate signed release
+procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
 `docs/RELEASING.md` is **not** the fork's release procedure.
 
 
@@ -52,7 +52,7 @@ procedure is in [docs/MAUSEBOT_UPDATES.md](docs/MAUSEBOT_UPDATES.md); upstream
 - Run `./Scripts/compile_and_run.sh` only when UI/runtime behavior needs bundle-level validation; it builds, tests, packages, relaunches, and verifies the app stays running.
 - Widget/Tahoe UI issues: use Parallels macOS VM plus screenshots/clicks for autonomous verification.
 - Release workflow: wait for completion and verify the complete artifact/feed/tap handoff; do not publish locally.
-- Upstream Sparkle key is only for upstream CodexBar. MauseBot releases use their own bundle ID, signing identity and Ed25519 key; never copy upstream release secrets. See `docs/MAUSEBOT_UPDATES.md`.
+- Upstream Sparkle key is only for upstream CodexBar. MapleBar releases use their own bundle ID, signing identity and Ed25519 key; never copy upstream release secrets. See `docs/MAPLEBAR_UPDATES.md`.
 - Swift concurrency: treat sibling `async let` tasks as a review red flag when one child is required and another is optional/best-effort. Prefer sequential awaits or a drained `withThrowingTaskGroup` that surfaces required failures and explicitly contains optional failures; crash stacks mentioning `swift_task_dealloc` or `asyncLet_finish_after_task_completion` should trigger an audit of nearby `async let` usage.
 - Prefer modern SwiftUI/Observation macros: use `@Observable` models with `@State` ownership and `@Bindable` in views; avoid `ObservableObject`, `@ObservedObject`, and `@StateObject`.
 - Favor modern macOS 15+ APIs over legacy/deprecated counterparts when refactoring (Observation, new display link APIs, updated menu item styling, etc.).
