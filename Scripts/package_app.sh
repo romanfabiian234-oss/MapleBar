@@ -285,6 +285,10 @@ SPARKLE_PUBLIC_KEY=""
 AUTO_CHECKS=false
 AUTO_UPDATES=false
 if [[ "${MAPLEBAR_RELEASE:-0}" == "1" ]]; then
+  if [[ -z "${APP_IDENTITY:-}" || "${APP_IDENTITY}" == "Developer ID Application: Peter Steinberger (Y5PE65HELJ)" ]]; then
+    echo "ERROR: MapleBar requires an explicit, fork-owned Developer ID." >&2
+    exit 1
+  fi
   if [[ "$SIGNING_MODE" != "identity" || "$LOWER_CONF" != "release" ]]; then
     echo "ERROR: MapleBar updates require an identity-signed release build." >&2
     exit 1
@@ -303,6 +307,9 @@ if [[ "${MAPLEBAR_RELEASE:-0}" == "1" ]]; then
   fi
   AUTO_CHECKS=true
   AUTO_UPDATES=true
+fi
+if [[ "$LOWER_CONF" == "debug" ]]; then
+  BUNDLE_ID="com.romanfabiian.maplebar.debug"
 fi
 # Never install a stale CodexBar or MauseBot update over MapleBar.
 if [[ "${MOUSEBOT_RELEASE:-0}" == "1" ]]; then
