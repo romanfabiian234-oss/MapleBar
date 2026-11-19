@@ -34,6 +34,10 @@ struct CodexBarConfigMigrator {
         keychainAccessDisabled: Bool,
         stores: LegacyStores) throws -> CodexBarConfig
     {
+        if MapleBarIdentity.isMapleBar {
+            // Never import or delete original CodexBar Keychain items or legacy config.
+            return try (configStore.load() ?? CodexBarConfig.makeDefault()).normalized()
+        }
         let log = CodexBarLog.logger(LogCategories.configMigration)
         let existing = try configStore.load()
         var config = (existing ?? CodexBarConfig.makeDefault()).normalized()
