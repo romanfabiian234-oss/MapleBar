@@ -310,6 +310,7 @@ if [[ "$SIGNING_MODE" == "adhoc" ]]; then
   AUTO_CHECKS=false
 fi
 WIDGET_BUNDLE_ID="${BUNDLE_ID}.widget"
+MENU_LAYOUT_TYPE_ID="${BUNDLE_ID}.menu-layout-item"
 resolve_package_signing_identity
 APP_GROUP_ID="${APP_TEAM_ID}.${BUNDLE_ID}"
 ENTITLEMENTS_DIR="$ROOT/.build/entitlements"
@@ -411,7 +412,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
-            <key>UTTypeIdentifier</key><string>com.steipete.codexbar.menu-layout-item</string>
+            <key>UTTypeIdentifier</key><string>${MENU_LAYOUT_TYPE_ID}</string>
             <key>UTTypeDescription</key><string>CodexBar menu bar layout token</string>
             <key>UTTypeConformsTo</key>
             <array>
