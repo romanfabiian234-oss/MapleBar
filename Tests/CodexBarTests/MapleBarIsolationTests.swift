@@ -39,6 +39,15 @@ struct MapleBarIsolationTests {
     }
 
     @Test
+    func `token account directories remain independent`() {
+        let maple = FileTokenAccountStore.defaultURL(appName: "MapleBar")
+        let upstream = FileTokenAccountStore.defaultURL(appName: "CodexBar")
+        #expect(maple != upstream)
+        #expect(maple.lastPathComponent == "token-accounts.json")
+        #expect(maple.deletingLastPathComponent().lastPathComponent == "MapleBar")
+    }
+
+    @Test
     func `app groups do not collide with upstream`() {
         let maple = AppGroupSupport.currentGroupID(
             teamID: "TESTTEAM01", bundleID: MapleBarIdentity.bundleID)
