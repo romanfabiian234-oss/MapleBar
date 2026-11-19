@@ -34,4 +34,30 @@ assert 'setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)' in app
 assert 'bundleID = "com.romanfabiian.maplebar"' in identity
 assert "if isMapleBar" in config and "return MapleBarIdentity.configURL(home: home)" in config
 assert "if MapleBarIdentity.isMapleBar" in migrator
+assert 'MAPLEBAR_APP_CONTEXT' in identity
+assert 'MAPLEBAR_APP_CONTEXT' in app
+
+# All first-party persistent files must use the fork's own storage root.
+for path in (
+    "Sources/CodexBarCore/ProviderSessionStoreFile.swift",
+    "Sources/CodexBarCore/ManagedCodexAccountStore.swift",
+    "Sources/CodexBarCore/PiSessionCostCache.swift",
+    "Sources/CodexBarCore/Providers/Codex/CodexOpenAIWorkspaceIdentityCache.swift",
+    "Sources/CodexBarCore/CookieHeaderCache.swift",
+    "Sources/CodexBarCore/Providers/Muse/MuseLocalUsageCache.swift",
+    "Sources/CodexBarCore/Providers/Claude/ClaudeSwap/ClaudeSwapRetainedUsageStore.swift",
+    "Sources/CodexBar/Providers/Codex/CodexAccountUsageSnapshotStore.swift",
+    "Sources/CodexBar/HistoricalUsagePace.swift",
+    "Sources/CodexBar/WidgetAccountSnapshotStore.swift",
+    "Sources/CodexBarCore/Vendored/CostUsage/CostUsageStore.swift",
+):
+    assert "MapleBarIdentity.storageName" in read(path), path
+
+assert "MapleBarIdentity.historyStorageName" in read(
+    "Sources/CodexBar/PlanUtilizationHistoryStore.swift")
+assert 'appendingPathComponent(appName, isDirectory: true)' in read(
+    "Sources/CodexBarCore/TokenAccounts.swift")
+assert '"com.romanfabiian.maplebar.cache"' in identity
+assert 'MapleBarIdentity.isMapleBar' in read("Sources/CodexBarCore/KeychainStringStore.swift")
+assert 'MapleBarIdentity.isMapleBar' in read("Sources/CodexBarCore/Logging/FileLogHandler.swift")
 print("MapleBar preview isolation policy checks passed.")
