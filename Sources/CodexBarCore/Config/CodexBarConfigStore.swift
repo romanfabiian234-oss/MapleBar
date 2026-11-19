@@ -127,11 +127,12 @@ public struct CodexBarConfigStore: @unchecked Sendable {
     public static func defaultURL(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        fileManager: FileManager = .default) -> URL
+        fileManager: FileManager = .default,
+        isMapleBar: Bool = MapleBarIdentity.isMapleBar) -> URL
     {
         // Fork installs must never migrate or overwrite the original CodexBar configuration,
         // even when a shell inherits CODEXBAR_CONFIG or XDG_CONFIG_HOME.
-        if MapleBarIdentity.isMapleBar {
+        if isMapleBar {
             return MapleBarIdentity.configURL(home: home)
         }
         if let override = environment[pathEnvironmentKey]?.trimmingCharacters(in: .whitespacesAndNewlines),
