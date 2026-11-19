@@ -5,6 +5,15 @@ import Foundation
 public enum MapleBarIdentity {
     public static let bundleID = "com.romanfabiian.maplebar"
     public static let displayName = "MapleBar"
+
+    /// Only app-owned persistence. Codex and other providers retain their own data.
+    public static var storageName: String {
+        self.isMapleBar ? "MapleBar" : "CodexBar"
+    }
+
+    public static var historyStorageName: String {
+        self.isMapleBar ? "com.romanfabiian.maplebar" : "com.steipete.codexbar"
+    }
     public static let cacheService = "com.romanfabiian.maplebar.cache"
     public static let keychainService = "com.romanfabiian.MapleBar"
 

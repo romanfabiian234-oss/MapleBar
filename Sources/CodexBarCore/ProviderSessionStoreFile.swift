@@ -23,7 +23,7 @@ enum ProviderSessionStoreFile {
         {
             testDirectory ?? self.testDirectory
         } else {
-            applicationSupportDirectory().appendingPathComponent("CodexBar", isDirectory: true)
+            applicationSupportDirectory().appendingPathComponent(MapleBarIdentity.storageName, isDirectory: true)
         }
         return directory.appendingPathComponent(filename)
     }
