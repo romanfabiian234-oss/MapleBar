@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Reset CodexBar: kill running instances, build, package, relaunch, verify.
+# Build and relaunch this checkout's MapleBar.app only; never signal CodexBar.
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_BUNDLE="${ROOT_DIR}/CodexBar.app"
-APP_PROCESS_PATTERN="CodexBar.app/Contents/MacOS/CodexBar"
-DEBUG_PROCESS_PATTERN="${ROOT_DIR}/.build/debug/CodexBar"
-RELEASE_PROCESS_PATTERN="${ROOT_DIR}/.build/release/CodexBar"
+APP_BUNDLE="${ROOT_DIR}/MapleBar.app"
+APP_PROCESS_PATTERN="${APP_BUNDLE}/Contents/MacOS/MapleBar"
 LOCK_KEY="$(printf '%s' "${ROOT_DIR}" | shasum -a 256 | cut -c1-8)"
-LOCK_DIR="${TMPDIR:-/tmp}/codexbar-compile-and-run-${LOCK_KEY}"
+LOCK_DIR="${TMPDIR:-/tmp}/maplebar-compile-and-run-${LOCK_KEY}"
 LOCK_PID_FILE="${LOCK_DIR}/pid"
 WAIT_FOR_LOCK=0
 RUN_TESTS=0
@@ -80,34 +78,16 @@ detect_codesigning_identity() {
 }
 
 resolve_signing_mode() {
-  if [[ -n "${SIGNING_MODE}" ]]; then
+  if [[ -n "$SIGNING_MODE" ]]; then
+    if [[ "$SIGNING_MODE" == "identity" && -z "${APP_IDENTITY:-}" ]]; then
+      fail "Provide your own APP_IDENTITY for identity signing."
+    fi
     return
   fi
-
-  if [[ -n "${APP_IDENTITY:-}" ]]; then
-    # Packaging validates explicit selections; never silently change their signing mode.
-    SIGNING_MODE="identity"
-    return
-  fi
-
-  local candidate="Developer ID Application: Peter Steinberger (Y5PE65HELJ)"
-  if has_signing_identity "${candidate}"; then
-    APP_IDENTITY="${candidate}"
-    export APP_IDENTITY
-    SIGNING_MODE="identity"
-    return
-  fi
-
-  candidate="$(detect_codesigning_identity)"
-  if [[ -n "${candidate}" ]]; then
-    APP_IDENTITY="${candidate}"
-    export APP_IDENTITY
-    SIGNING_MODE="identity"
-    return
-  fi
-
+  # Preview installs are ad hoc. Never auto-select the original author's Developer ID.
   SIGNING_MODE="adhoc"
 }
+
 
 run_step() {
   local label="$1"; shift
@@ -153,47 +133,19 @@ acquire_lock() {
 
 trap cleanup EXIT INT TERM
 
-kill_claude_probes() {
-  # CodexBar spawns `claude /usage` + `/status` in a PTY; if we kill the app mid-probe we can orphan them.
-  pkill -f "claude (/status|/usage) --allowed-tools" 2>/dev/null || true
-  sleep 0.2
-  pkill -9 -f "claude (/status|/usage) --allowed-tools" 2>/dev/null || true
-}
-
-kill_all_codexbar() {
-  is_running() {
-    pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1 \
-      || pgrep -f "${DEBUG_PROCESS_PATTERN}" >/dev/null 2>&1 \
-      || pgrep -f "${RELEASE_PROCESS_PATTERN}" >/dev/null 2>&1 \
-      || pgrep -x "CodexBar" >/dev/null 2>&1
-  }
-
-  # Phase 1: request termination (give the app time to exit cleanly).
+stop_checkout_maplebar() {
+  # Only this checkout's app path is in scope; never kill by process name.
+  if ! pgrep -f "$APP_PROCESS_PATTERN" >/dev/null 2>&1; then
+    return 0
+  fi
+  pkill -f "$APP_PROCESS_PATTERN" 2>/dev/null || true
   for _ in {1..25}; do
-    pkill -f "${APP_PROCESS_PATTERN}" 2>/dev/null || true
-    pkill -f "${DEBUG_PROCESS_PATTERN}" 2>/dev/null || true
-    pkill -f "${RELEASE_PROCESS_PATTERN}" 2>/dev/null || true
-    pkill -x "CodexBar" 2>/dev/null || true
-    if ! is_running; then
+    if ! pgrep -f "$APP_PROCESS_PATTERN" >/dev/null 2>&1; then
       return 0
     fi
     sleep 0.2
   done
-
-  # Phase 2: force kill any stragglers (avoids `open -n` creating multiple instances).
-  pkill -9 -f "${APP_PROCESS_PATTERN}" 2>/dev/null || true
-  pkill -9 -f "${DEBUG_PROCESS_PATTERN}" 2>/dev/null || true
-  pkill -9 -f "${RELEASE_PROCESS_PATTERN}" 2>/dev/null || true
-  pkill -9 -x "CodexBar" 2>/dev/null || true
-
-  for _ in {1..25}; do
-    if ! is_running; then
-      return 0
-    fi
-    sleep 0.2
-  done
-
-  fail "Failed to kill all CodexBar instances."
+  fail "Existing MapleBar from this checkout did not exit; close it manually."
 }
 
 # 1) Ensure a single runner instance.
@@ -227,21 +179,12 @@ fi
 
 acquire_lock
 
-# 2) Kill all running CodexBar instances (debug, release, bundled).
-log "==> Killing existing CodexBar instances"
-kill_all_codexbar
-kill_claude_probes
+# 2) Stop only this checkout's MapleBar executable.
+log "==> Closing this checkout's MapleBar if running"
+stop_checkout_maplebar
 
-# 2.5) Optionally delete keychain entries to avoid permission prompts with adhoc signing
-# (adhoc signature changes on every build, making old keychain entries inaccessible)
-if [[ "${SIGNING_MODE:-adhoc}" == "adhoc" && "${CLEAR_ADHOC_KEYCHAIN}" == "1" ]]; then
-  log "==> Clearing CodexBar keychain entries (adhoc signing)"
-  # Clear both the legacy keychain store and the current cache service when developers explicitly want a clean reset
-  # of CodexBar-owned keychain state for ad-hoc builds.
-  delete_keychain_service_items "com.steipete.CodexBar"
-  delete_keychain_service_items "com.steipete.codexbar.cache"
-elif [[ "${SIGNING_MODE:-adhoc}" == "adhoc" ]]; then
-  log "==> Preserving CodexBar keychain entries (pass --clear-adhoc-keychain to reset adhoc keychain state)"
+if [[ "$CLEAR_ADHOC_KEYCHAIN" == "1" ]]; then
+  fail "Keychain reset is unavailable for MapleBar preview; existing credentials are preserved."
 fi
 
 # 3) Package (release build happens inside package_app.sh).
@@ -273,14 +216,14 @@ fi
 log "==> launch app"
 if ! open "${APP_BUNDLE}"; then
   log "WARN: launch app returned non-zero; falling back to direct binary launch."
-  "${APP_BUNDLE}/Contents/MacOS/CodexBar" >/dev/null 2>&1 &
+  "${APP_BUNDLE}/Contents/MacOS/MapleBar" >/dev/null 2>&1 &
   disown
 fi
 
 # 5) Verify the app stays up for at least a moment (launch can be >1s on some systems).
 for _ in {1..10}; do
   if pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1; then
-    log "OK: CodexBar is running."
+    log "OK: MapleBar is running."
     exit 0
   fi
   sleep 0.4
