@@ -261,8 +261,8 @@ for ARCH in "${ARCH_LIST[@]}"; do
   stage_build_products "$ARCH"
 done
 
-APP_FINAL="$ROOT/CodexBar.app"
-APP_STAGE="$ROOT/.build/package/CodexBar.app"
+APP_FINAL="$ROOT/MapleBar.app"
+APP_STAGE="$ROOT/.build/package/MapleBar.app"
 rm -rf "$APP_STAGE"
 APP="$APP_STAGE"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
@@ -275,39 +275,39 @@ if [[ -f "$ICON_SOURCE" ]]; then
   iconutil --convert icns --output "$ICON_TARGET" "$ICON_SOURCE"
 fi
 
-BUNDLE_ID="com.steipete.codexbar"
-FEED_URL="https://raw.githubusercontent.com/steipete/CodexBar/main/appcast.xml"
-SPARKLE_PUBLIC_KEY="AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI="
-BUNDLE_DISPLAY_NAME="CodexBar"
-AUTO_CHECKS=true
-if [[ "${MOUSEBOT_RELEASE:-0}" == "1" ]]; then
-  # Release-only, independent identity and update channel. Never trust upstream's signing key.
+# The SwiftPM module/executable target is retained for source compatibility.
+# Only the signed macOS product is branded; debug builds never query an update feed.
+BUNDLE_ID="com.romanfabiian.maplebar"
+BUNDLE_DISPLAY_NAME="MapleBar"
+APP_EXECUTABLE="MapleBar"
+FEED_URL=""
+SPARKLE_PUBLIC_KEY=""
+AUTO_CHECKS=false
+AUTO_UPDATES=false
+if [[ "${MAPLEBAR_RELEASE:-0}" == "1" ]]; then
   if [[ "$SIGNING_MODE" != "identity" || "$LOWER_CONF" != "release" ]]; then
-    echo "ERROR: MauseBot updates require an identity-signed release build." >&2
+    echo "ERROR: MapleBar updates require an identity-signed release build." >&2
     exit 1
   fi
-  BUNDLE_ID="${MOUSEBOT_BUNDLE_ID:?Missing MOUSEBOT_BUNDLE_ID}"
-  FEED_URL="${MOUSEBOT_FEED_URL:?Missing MOUSEBOT_FEED_URL}"
-  SPARKLE_PUBLIC_KEY="${MOUSEBOT_SPARKLE_PUBLIC_KEY:?Missing MOUSEBOT_SPARKLE_PUBLIC_KEY}"
-  if [[ "$BUNDLE_ID" == com.steipete.codexbar* || "$SPARKLE_PUBLIC_KEY" == "AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI=" ||
-        "$FEED_URL" != https://* ]]; then
-    echo "ERROR: MauseBot requires its own bundle ID, Sparkle key, and HTTPS feed." >&2
+  BUNDLE_ID="${MAPLEBAR_BUNDLE_ID:-com.romanfabiian.maplebar}"
+  FEED_URL="${MAPLEBAR_FEED_URL:?Missing MAPLEBAR_FEED_URL}"
+  SPARKLE_PUBLIC_KEY="${MAPLEBAR_SPARKLE_PUBLIC_KEY:?Missing MAPLEBAR_SPARKLE_PUBLIC_KEY}"
+  if [[ "$BUNDLE_ID" != "com.romanfabiian.maplebar" || "$FEED_URL" != https://* ||
+        "$SPARKLE_PUBLIC_KEY" == "AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI=" ]]; then
+    echo "ERROR: MapleBar requires its own exact bundle ID, key and HTTPS feed." >&2
     exit 1
   fi
-  if ! python3 -c 'import base64, sys; assert len(base64.b64decode(sys.argv[1], validate=True)) == 32' "$SPARKLE_PUBLIC_KEY" 2>/dev/null; then
-    echo "ERROR: MauseBot Sparkle public key must encode exactly 32 bytes." >&2
+  if ! python3 -c 'import base64,sys; assert len(base64.b64decode(sys.argv[1], validate=True)) == 32' "$SPARKLE_PUBLIC_KEY" 2>/dev/null; then
+    echo "ERROR: Invalid MapleBar Sparkle public key." >&2
     exit 1
   fi
-  BUNDLE_DISPLAY_NAME="MauseBot Bar"
+  AUTO_CHECKS=true
+  AUTO_UPDATES=true
 fi
-if [[ "$LOWER_CONF" == "debug" ]]; then
-  BUNDLE_ID="com.steipete.codexbar.debug"
-  FEED_URL=""
-  AUTO_CHECKS=false
-fi
-if [[ "$SIGNING_MODE" == "adhoc" ]]; then
-  FEED_URL=""
-  AUTO_CHECKS=false
+# Never install a stale CodexBar or MauseBot update over MapleBar.
+if [[ "${MOUSEBOT_RELEASE:-0}" == "1" ]]; then
+  echo "ERROR: MauseBot release mode is obsolete; use MAPLEBAR_RELEASE=1." >&2
+  exit 1
 fi
 WIDGET_BUNDLE_ID="${BUNDLE_ID}.widget"
 MENU_LAYOUT_TYPE_ID="${BUNDLE_ID}.menu-layout-item"
@@ -390,7 +390,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>${BUNDLE_DISPLAY_NAME}</string>
     <key>CFBundleDisplayName</key><string>${BUNDLE_DISPLAY_NAME}</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-    <key>CFBundleExecutable</key><string>CodexBar</string>
+    <key>CFBundleExecutable</key><string>${APP_EXECUTABLE}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${MARKETING_VERSION}</string>
     <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
@@ -405,7 +405,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>SUFeedURL</key><string>${FEED_URL}</string>
     <key>SUPublicEDKey</key><string>${SPARKLE_PUBLIC_KEY}</string>
     <key>SUEnableAutomaticChecks</key><${AUTO_CHECKS}/>
-    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUAutomaticallyUpdate</key><${AUTO_UPDATES}/>
     <key>CodexBuildTimestamp</key><string>${BUILD_TIMESTAMP}</string>
     <key>CodexGitCommit</key><string>${GIT_COMMIT}</string>
     <key>CodexBarTeamID</key><string>${APP_TEAM_ID}</string>
@@ -413,7 +413,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <array>
         <dict>
             <key>UTTypeIdentifier</key><string>${MENU_LAYOUT_TYPE_ID}</string>
-            <key>UTTypeDescription</key><string>CodexBar menu bar layout token</string>
+            <key>UTTypeDescription</key><string>MapleBar menu bar layout token</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>public.data</string>
@@ -585,8 +585,8 @@ install_widget_extension() {
   verify_binary_arches "$widget_app/Contents/MacOS/CodexBarWidget" "${ARCH_LIST[@]}"
 }
 
-install_binary "CodexBar" "$APP/Contents/MacOS/CodexBar"
-strip_release_binary "$APP/Contents/MacOS/CodexBar"
+install_binary "CodexBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"
+strip_release_binary "$APP/Contents/MacOS/$APP_EXECUTABLE"
 # Ship CodexBarCLI alongside the app for easy symlinking.
 install_binary "CodexBarCLI" "$APP/Contents/Helpers/CodexBarCLI"
 strip_release_binary "$APP/Contents/Helpers/CodexBarCLI"
@@ -602,7 +602,7 @@ swiftpm_bin_path "${ARCH_LIST[0]}" PREFERRED_BUILD_DIR
 SPARKLE_SOURCE=$(codexbar_require_product_directory "$PREFERRED_BUILD_DIR" Sparkle.framework packaging)
 cp -R "$SPARKLE_SOURCE" "$APP/Contents/Frameworks/"
 chmod -R a+rX "$APP/Contents/Frameworks/Sparkle.framework"
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/CodexBar"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/$APP_EXECUTABLE"
 # Re-sign Sparkle and all nested components with the selected package identity.
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
 if [[ "$SIGNING_MODE" == "adhoc" ]]; then
