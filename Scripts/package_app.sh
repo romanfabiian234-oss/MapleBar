@@ -294,7 +294,7 @@ if [[ "${MOUSEBOT_RELEASE:-0}" == "1" ]]; then
     echo "ERROR: MauseBot requires its own bundle ID, Sparkle key, and HTTPS feed." >&2
     exit 1
   fi
-  if ! printf '%s' "$SPARKLE_PUBLIC_KEY" | base64 --decode 2>/dev/null | wc -c | grep -qx '32'; then
+  if ! python3 -c 'import base64, sys; assert len(base64.b64decode(sys.argv[1], validate=True)) == 32' "$SPARKLE_PUBLIC_KEY" 2>/dev/null; then
     echo "ERROR: MauseBot Sparkle public key must encode exactly 32 bytes." >&2
     exit 1
   fi
