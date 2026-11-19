@@ -498,7 +498,7 @@ struct ProviderPluginDetailsParityTests {
         #expect(script.identity?.providerID == .zai)
         #expect(script.identity?.loginMethod == "Pro")
         let actualDetails = try script.details
-        let expectedDetails = [
+        let expectedDetails = try [
             Self.section("Quota details", rows: [
                 Self.row("Token quota", "9% used"),
                 Self.row("Session token quota", "25% used"),
