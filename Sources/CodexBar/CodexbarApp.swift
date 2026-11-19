@@ -138,8 +138,10 @@ struct CodexBarApp: App {
         }
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About MapleBar") {
+                Button {
                     self.appDelegate.openSettings(pane: .about)
+                } label: {
+                    Text(verbatim: "About MapleBar")
                 }
             }
             CommandGroup(replacing: .appSettings) {
@@ -149,10 +151,12 @@ struct CodexBarApp: App {
                 .keyboardShortcut(",", modifiers: .command)
             }
             CommandGroup(replacing: .help) {
-                Button("MapleBar Help") {
+                Button {
                     guard let url = URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar/blob/main/README.md")
                     else { return }
                     NSWorkspace.shared.open(url)
+                } label: {
+                    Text(verbatim: "MapleBar Help")
                 }
             }
         }

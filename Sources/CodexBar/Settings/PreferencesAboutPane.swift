@@ -157,7 +157,7 @@ struct AboutPane: View {
             }
 
             VStack(spacing: 2) {
-                Text("MapleBar")
+                Text(verbatim: "MapleBar")
                     .font(.title3).bold()
                 Text(String(format: L("version_format"), AppVersion.displayString))
                     .foregroundStyle(.secondary)
@@ -166,7 +166,7 @@ struct AboutPane: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Text("AI agent activity and usage monitor")
+                Text(verbatim: "AI agent activity and usage monitor")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
