@@ -62,12 +62,6 @@ jobs:
       MOUSEBOT_RELEASE: "1"
       APP_IDENTITY: ${{ vars.MOUSEBOT_APP_IDENTITY }}
       APP_TEAM_ID: ${{ vars.MOUSEBOT_TEAM_ID }}
-      MACOS_SIGNING_P12: ${{ secrets.MOUSEBOT_SIGNING_P12 }}
-      MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MOUSEBOT_SIGNING_P12_PASSWORD }}
-      APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.MOUSEBOT_ASC_PRIVATE_KEY_P8 }}
-      APP_STORE_CONNECT_KEY_ID: ${{ secrets.MOUSEBOT_ASC_KEY_ID }}
-      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.MOUSEBOT_ASC_ISSUER_ID }}
-      SPARKLE_PRIVATE_KEY: ${{ secrets.MOUSEBOT_SPARKLE_PRIVATE_KEY }}
       CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS: "3600"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,11 +76,6 @@ jobs:
           sys.path.insert(0, '.github/scripts')
           from mausebot_updates import assert_release_identity
           assert_release_identity()
-          assert os.environ.get('MACOS_SIGNING_P12')
-          assert os.environ.get('MACOS_SIGNING_P12_PASSWORD')
-          for key in ('APP_STORE_CONNECT_API_KEY_P8', 'APP_STORE_CONNECT_KEY_ID',
-                      'APP_STORE_CONNECT_ISSUER_ID', 'SPARKLE_PRIVATE_KEY'):
-              assert os.environ.get(key), f'Missing {key}'
           PYCODE
       - name: Select Xcode 27 and verify Rosetta
         run: |
@@ -110,12 +99,20 @@ jobs:
           mkdir "$RUNNER_TEMP/sparkle-bin"
           tar -xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle-bin" ./bin/sign_update
       - name: Import fork Developer ID into ephemeral keychain
+        env:
+          MACOS_SIGNING_P12: ${{ secrets.MOUSEBOT_SIGNING_P12 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MOUSEBOT_SIGNING_P12_PASSWORD }}
         run: bash .github/scripts/setup-signing.sh
       - name: Build, sign, notarize and staple
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.MOUSEBOT_ASC_PRIVATE_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.MOUSEBOT_ASC_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.MOUSEBOT_ASC_ISSUER_ID }}
         run: bash Scripts/sign-and-notarize.sh
       - name: Verify independent bundle and Ed25519-sign Sparkle update
         env:
           SPARKLE_SIGN_UPDATE: ${{ runner.temp }}/sparkle-bin/bin/sign_update
+          SPARKLE_PRIVATE_KEY: ${{ secrets.MOUSEBOT_SPARKLE_PRIVATE_KEY }}
         run: python3 .github/scripts/mausebot_updates.py prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
