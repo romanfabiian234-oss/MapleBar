@@ -71,6 +71,7 @@ extension StatusItemController {
             // while its submenu is open, and on the Overview tab the resulting structural parent
             // rebuild force-closes the hovered submenu. Each reopen then triggered another rescan,
             // producing an infinite open/close/rebuild flicker loop (#2652).
+            if MapleBarIdentity.isMapleBar { self.systemMonitor.start() }
             self.store.noteMenuOpened()
             self.agentSessions.refreshOnMenuOpen()
         }
@@ -169,6 +170,7 @@ extension StatusItemController {
     }
 
     func menuDidClose(_ menu: NSMenu) {
+        if menu.supermenu == nil { self.systemMonitor.stop() }
         let wasHostedSubviewMenu = self.isHostedSubviewMenu(menu)
         self.forgetClosedMenu(menu)
         if wasHostedSubviewMenu {
@@ -862,6 +864,8 @@ extension StatusItemController {
         for (index, section) in actionableSections.enumerated() {
             for entry in section.entries {
                 switch entry {
+                case .systemMonitor:
+                    menu.addItem(self.makeSystemMonitorMenuItem(width: width))
                 case let .text(text, style):
                     if style == .secondary {
                         menu.addItem(self.makeWrappedSecondaryTextItem(text: text, width: width))
@@ -872,11 +876,6 @@ extension StatusItemController {
                     if style == .headline {
                         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
                         item.attributedTitle = NSAttributedString(string: text, attributes: [.font: font])
-                    } else if style == .secondary {
-                        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-                        item.attributedTitle = NSAttributedString(
-                            string: text,
-                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
                     }
                     menu.addItem(item)
                 case let .action(title, action):

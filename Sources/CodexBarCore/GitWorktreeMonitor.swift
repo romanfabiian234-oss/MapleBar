@@ -49,25 +49,50 @@ public enum GitWorktreeError: Error, LocalizedError {
     }
 }
 
-public struct GitWorktreeReader: Sendable {
-    public static let maxFiles = 300
-    private static let maxGitOutput = 1024 * 1024
-    private static let maxDiffOutput = 160 * 1024
-    private typealias LineCounts = (Int, Int)
+public final class GitWorktreeCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
 
     public init() {}
 
+    public func cancel() {
+        self.lock.withLock { self.cancelled = true }
+    }
+
+    func check() throws {
+        if self.lock.withLock({ self.cancelled }) { throw CancellationError() }
+    }
+}
+
+public struct GitWorktreeReader: Sendable {
+    public static let maxFiles = 300
+    private static let maxGitOutput = 1024 * 1024
+    private static let maxDiffOutput = 8 * 1024 * 1024
+    private typealias LineCounts = (Int, Int)
+
+    private let cancellation: GitWorktreeCancellation
+    private let executableURL: URL
+
+    public init(cancellation: GitWorktreeCancellation = GitWorktreeCancellation()) {
+        self.init(cancellation: cancellation, executableURL: URL(fileURLWithPath: "/usr/bin/git"))
+    }
+
+    init(cancellation: GitWorktreeCancellation, executableURL: URL) {
+        self.cancellation = cancellation
+        self.executableURL = executableURL
+    }
+
     public func snapshot(at directory: String) throws -> GitWorktreeSnapshot {
         let root = try self.repositoryRoot(at: directory)
-        let raw = try Self.git(
+        let raw = try self.git(
             ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"],
             at: root)
         let entries = raw.split(separator: 0)
         // Keep both stages separate: HEAD may not exist in a newly initialized repository.
-        let unstaged = try Self.git(
+        let unstaged = try self.git(
             ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
             at: root)
-        let staged = try Self.git(
+        let staged = try self.git(
             ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z"],
             at: root)
         let numstat = Self.combine(Self.parseNumstat(unstaged), Self.parseNumstat(staged))
@@ -106,21 +131,21 @@ public struct GitWorktreeReader: Sendable {
                   attributes[.type] as? FileAttributeType == .typeRegular
             else { throw GitWorktreeError.invalidPath }
             let size = (attributes[.size] as? NSNumber)?.uint64Value ?? .max
-            guard size <= UInt64(Self.maxDiffOutput / 2) else {
+            guard size <= UInt64(80 * 1024) else {
                 throw GitWorktreeError.tooMuchOutput
             }
-            let content = try Self.git(
+            let content = try self.git(
                 ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--", "/dev/null", path],
                 at: root,
                 limit: Self.maxDiffOutput,
                 allowDifferenceExit: true)
             return String(data: content, encoding: .utf8) ?? "Binary or non-UTF-8 file."
         }
-        let unstaged = try Self.git(
+        let unstaged = try self.git(
             ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
             at: root,
             limit: Self.maxDiffOutput)
-        let staged = try Self.git(
+        let staged = try self.git(
             ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--", path],
             at: root,
             limit: Self.maxDiffOutput)
@@ -133,7 +158,7 @@ public struct GitWorktreeReader: Sendable {
 
     private func repositoryRoot(at directory: String) throws -> String {
         guard !directory.isEmpty else { throw GitWorktreeError.invalidPath }
-        let raw = try Self.git(["rev-parse", "--show-toplevel"], at: directory, limit: 4096)
+        let raw = try self.git(["rev-parse", "--show-toplevel"], at: directory, limit: 4096)
         guard let root = String(data: raw, encoding: .utf8)?
             .trimmingCharacters(in: .newlines), !root.isEmpty
         else { throw GitWorktreeError.notRepository }
@@ -161,14 +186,15 @@ public struct GitWorktreeReader: Sendable {
         return result
     }
 
-    private static func git(
+    private func git(
         _ arguments: [String],
         at directory: String,
-        limit: Int = maxGitOutput,
+        limit: Int = Self.maxGitOutput,
         allowDifferenceExit: Bool = false) throws -> Data
     {
+        try self.cancellation.check()
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.executableURL = self.executableURL
         process.arguments = [
             "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-C", directory,
         ] + arguments
@@ -192,10 +218,17 @@ public struct GitWorktreeReader: Sendable {
         }
         defer { ProcessExitRelease.afterExit(process) }
         capture.start()
-        if completed.wait(timeout: .now() + .seconds(5)) == .timedOut {
+        let deadline = ContinuousClock.now + .seconds(5)
+        do {
+            while completed.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+                try self.cancellation.check()
+                if ContinuousClock.now >= deadline { throw GitWorktreeError.timedOut }
+            }
+            try self.cancellation.check()
+        } catch {
             SubprocessRunner.terminateProcess(process, processGroup: nil)
             capture.stop()
-            throw GitWorktreeError.timedOut
+            throw error
         }
         let data = capture.finishSynchronously(timeout: 0.5)
         guard data.count <= limit else { throw GitWorktreeError.tooMuchOutput }

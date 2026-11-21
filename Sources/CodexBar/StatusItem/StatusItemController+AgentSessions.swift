@@ -110,12 +110,23 @@ extension StatusItemController {
         remoteHost: String?,
         width: CGFloat) -> NSMenuItem
     {
+        let details = AgentSessionDetailsMenu(model: AgentSessionDetailsModel(
+            session: session, isRemote: remoteHost != nil, loader: { [weak self] in
+                guard let self else { return nil }
+                let configuration = CodexWorkspacesWindowController.inspectorConfiguration(
+                    store: self.store, settings: self.settings)
+                return await self.store.costUsageFetcher.loadCachedCodexLocalProjectUsageSnapshot(
+                    codexHomePath: configuration.codexHomePath,
+                    historyDays: configuration.historyDays,
+                    hidePersonalInfo: configuration.hidePersonalInfo)
+            }))
         let action = MenuDescriptor.MenuAction.focusAgentSession(session, remoteHost: remoteHost)
         let (selector, represented) = self.selector(for: action)
         guard self.menuCardRenderingEnabledForController else {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
             item.target = self
             item.representedObject = represented
+            item.submenu = details
             return item
         }
 
@@ -128,6 +139,7 @@ extension StatusItemController {
             width: width,
             heightCacheScope: "agentSession",
             heightCacheFingerprint: "singleLine",
+            submenu: details,
             onClick: { [weak self] in
                 self?.focusAgentSession(id: session.id, remoteHost: remoteHost)
             })

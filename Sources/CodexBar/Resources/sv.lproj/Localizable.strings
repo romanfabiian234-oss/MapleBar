@@ -2851,3 +2851,8 @@
 "Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program returnerade ett okänt svar. Uppdatera CodexBar och försök igen.";
 "Google session expired or invalid." = "Google-sessionen har gått ut eller är ogiltig.";
 "No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Inga sessionskakor för Google Developer Program hittades. Logga in på me.developers.google.com/benefits eller klistra in ett Cookie-huvud.";
+
+/* MapleBar resource monitoring */
+"Mac Status" = "Mac Status";
+"CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable.";
+"Process CPU is per core. RAM is resident memory. A process may serve several sessions." = "Process CPU is per core. RAM is resident memory. A process may serve several sessions.";

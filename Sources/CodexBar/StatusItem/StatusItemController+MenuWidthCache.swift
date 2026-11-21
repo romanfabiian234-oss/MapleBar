@@ -118,6 +118,8 @@ extension StatusItemController {
 
     private func measuredStandardMenuWidthCacheToken(for entry: MenuDescriptor.Entry) -> String {
         switch entry {
+        case .systemMonitor:
+            "systemMonitor"
         case let .text(text, style):
             "text:\(style):\(text)"
         case let .action(_, .focusAgentSession(session, remoteHost)):

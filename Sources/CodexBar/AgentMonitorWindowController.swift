@@ -18,11 +18,15 @@ final class AgentMonitorModel {
     var snapshot: GitWorktreeSnapshot?
     var selectedFile: String?
     var diffText = ""
+    var diffLineLimit = 1200
     var errorMessage: String?
     var isLoading = false
     var isExpanded = false
 
     @ObservationIgnored private var monitoringTask: Task<Void, Never>?
+    @ObservationIgnored private var diffGeneration = 0
+    @ObservationIgnored private var diffRequestKey: String?
+    @ObservationIgnored private var diffRefreshRequested = false
     @ObservationIgnored private var diffTask: Task<Void, Never>?
     @ObservationIgnored private var eventWatcher: AgentWorktreeEventWatcher?
     @ObservationIgnored private var refreshRequested = false
@@ -84,8 +88,7 @@ final class AgentMonitorModel {
         }
         self.monitoringTask?.cancel()
         self.monitoringTask = nil
-        self.diffTask?.cancel()
-        self.diffTask = nil
+        self.clearDiffSelection()
         self.activity.clear()
         self.eventWatcher?.stop()
         self.eventWatcher = nil
@@ -168,9 +171,14 @@ final class AgentMonitorModel {
             }
         }
         do {
-            let current = try await Task.detached(priority: .utility) {
-                try GitWorktreeReader().snapshot(at: directory)
-            }.value
+            let cancellation = GitWorktreeCancellation()
+            let current = try await withTaskCancellationHandler {
+                try await Task.detached(priority: .utility) {
+                    try GitWorktreeReader(cancellation: cancellation).snapshot(at: directory)
+                }.value
+            } onCancel: {
+                cancellation.cancel()
+            }
             guard self.monitoringTask != nil, self.directory == directory,
                   self.observationVersion == version
             else { return }
@@ -207,11 +215,15 @@ final class AgentMonitorModel {
         guard let root = self.snapshot?.root else { return }
         self.activity.clear()
         self.selectedFile = file.path
+        self.diffLineLimit = 1200
         self.diffText = "Загрузка изменений…"
         self.loadDiff(for: file, root: root)
     }
 
     private func clearDiffSelection() {
+        self.diffGeneration += 1
+        self.diffRequestKey = nil
+        self.diffRefreshRequested = false
         self.diffTask?.cancel()
         self.diffTask = nil
         self.selectedFile = nil
@@ -219,13 +231,37 @@ final class AgentMonitorModel {
     }
 
     private func loadDiff(for file: GitChangedFile, root: String) {
+        let key = root + "\0" + file.path
+        if self.diffTask != nil, self.diffRequestKey == key {
+            self.diffRefreshRequested = true
+            return
+        }
         self.diffTask?.cancel()
+        self.diffGeneration += 1
+        let generation = self.diffGeneration
+        self.diffRequestKey = key
+        self.diffRefreshRequested = false
         self.diffTask = Task {
+            defer {
+                if self.diffGeneration == generation {
+                    self.diffTask = nil
+                    self.diffRequestKey = nil
+                    if self.diffRefreshRequested, self.selectedFile == file.path, self.snapshot?.root == root {
+                        self.diffRefreshRequested = false
+                        self.loadDiff(for: file, root: root)
+                    }
+                }
+            }
             do {
-                let diff = try await Task.detached(priority: .utility) {
-                    try GitWorktreeReader().diff(
-                        at: root, path: file.path, isUntracked: file.isUntracked)
-                }.value
+                let cancellation = GitWorktreeCancellation()
+                let diff = try await withTaskCancellationHandler {
+                    try await Task.detached(priority: .utility) {
+                        try GitWorktreeReader(cancellation: cancellation).diff(
+                            at: root, path: file.path, isUntracked: file.isUntracked)
+                    }.value
+                } onCancel: {
+                    cancellation.cancel()
+                }
                 guard !Task.isCancelled, self.snapshot?.root == root, self.selectedFile == file.path
                 else { return }
                 self.diffText = diff.isEmpty ? "Для этого файла Git не показывает текстовых изменений." : diff
@@ -564,12 +600,26 @@ private struct AgentMonitorView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
             }
+            if self.diffLineCount > self.model.diffLineLimit {
+                HStack {
+                    Text("Показано \(self.model.diffLineLimit) из \(self.diffLineCount) строк")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Ещё 1200 строк") { self.model.diffLineLimit += 1200 }
+                        .controlSize(.small)
+                }
+                .padding(10)
+            }
         }
+    }
+
+    private var diffLineCount: Int {
+        self.model.diffText.split(separator: "\n", omittingEmptySubsequences: false).count
     }
 
     private var diffPreviewRows: [(offset: Int, element: Substring)] {
         let lines = self.model.diffText.split(separator: "\n", omittingEmptySubsequences: false)
-        return Array(lines.prefix(1200).enumerated())
+        return Array(lines.prefix(self.model.diffLineLimit).enumerated())
     }
 
     private func diffColor(_ line: String) -> Color {

@@ -5,6 +5,35 @@ import Testing
 
 @MainActor
 struct AgentSessionMenuDescriptorTests {
+    @Test
+    func `MapleBar places system metrics and sessions before contextual actions`() {
+        let settings = testSettingsStore(
+            suiteName: "MapleBar-menu-order", userDefaults: InMemoryUserDefaults())
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing)
+        let descriptor = MenuDescriptor.build(
+            provider: .codex,
+            store: store,
+            settings: settings,
+            account: AccountInfo(
+                email: nil,
+                plan: nil),
+            updateReady: false,
+            agentSessionsEnabled: true,
+            systemMonitorEnabled: true,
+            localAgentSessions: [Self.session(id: "local", host: "local", activity: Date())])
+        let entries = descriptor.sections.flatMap(\.entries)
+        let system = entries.firstIndex { if case .systemMonitor = $0 { return true }; return false }
+        let session = entries.firstIndex { if case .action(_, .focusAgentSession) = $0 { return true }; return false }
+        let settingsIndex = entries.firstIndex { if case .action(_, .settings) = $0 { return true }; return false }
+        #expect(system != nil && session != nil && settingsIndex != nil)
+        #expect((system ?? .max) < (session ?? -1))
+        #expect((session ?? .max) < (settingsIndex ?? -1))
+    }
+
     @Test(arguments: [false, true])
     func `stay awake status follows the held assertion independently of session visibility`(held: Bool) {
         let settings = testSettingsStore(suiteName: "awake-menu-\(held)")

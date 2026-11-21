@@ -27,10 +27,11 @@ struct MenuDescriptor {
         case unavailable(String, String?)
         case submenu(String, String?, [SubmenuItem])
         case divider
+        case systemMonitor
 
         var isActionable: Bool {
             switch self {
-            case .action, .submenu, .unavailable: true
+            case .action, .submenu, .unavailable, .systemMonitor: true
             case .text, .divider: false
             }
         }
@@ -107,6 +108,7 @@ struct MenuDescriptor {
         codexWorkspacesMenuEnabled: Bool = false,
         isKeepingAwake: Bool = false,
         agentSessionsEnabled: Bool = false,
+        systemMonitorEnabled: Bool = MapleBarIdentity.isMapleBar,
         agentSessionLabelStyle: AgentSessionLabelStyle = .project,
         agentSessionsHideUnreachableHosts: Bool = false,
         localAgentSessions: [AgentSession] = [],
@@ -149,6 +151,18 @@ struct MenuDescriptor {
             }
         }
 
+        if systemMonitorEnabled {
+            sections.append(Section(entries: [.systemMonitor]))
+            if agentSessionsEnabled {
+                sections.append(Self.agentSessionsSection(
+                    localSessions: localAgentSessions,
+                    remoteHosts: remoteAgentHosts,
+                    labelStyle: agentSessionLabelStyle,
+                    hideUnreachableHosts: agentSessionsHideUnreachableHosts,
+                    now: now))
+            }
+        }
+
         if includeContextualActions {
             let codexActionContext = CodexActionContext(
                 managedAccountCoordinator: managedCodexAccountCoordinator,
@@ -168,7 +182,7 @@ struct MenuDescriptor {
         if isKeepingAwake {
             sections.append(Section(entries: [.text("Stay Awake: local agent session is live", .secondary)]))
         }
-        if agentSessionsEnabled {
+        if agentSessionsEnabled, !systemMonitorEnabled {
             sections.append(Self.agentSessionsSection(
                 localSessions: localAgentSessions,
                 remoteHosts: remoteAgentHosts,

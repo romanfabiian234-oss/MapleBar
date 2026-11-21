@@ -4,6 +4,17 @@ import Testing
 
 struct GitWorktreeMonitorTests {
     @Test
+    func `large diff retains lines beyond the initial page`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = (0..<1500).map { "line \($0)" }.joined(separator: "\n") + "\nLAST-LINE\n"
+        try content.write(to: root.appendingPathComponent("large.txt"), atomically: true, encoding: .utf8)
+        let diff = try GitWorktreeReader().diff(at: root.path, path: "large.txt", isUntracked: true)
+        #expect(diff.contains("+LAST-LINE"))
+        #expect(diff.split(separator: "\n").count > 1200)
+    }
+
+    @Test
     func `tracked staged and untracked paths remain separate and counts stay correct`() throws {
         let root = try self.makeRepository()
         defer { try? FileManager.default.removeItem(at: root) }
