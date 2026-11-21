@@ -69,4 +69,14 @@ struct MapleBarIsolationTests {
                 AppGroupSupport.currentGroupID(teamID: team, bundleID: bundleID))
         }
     }
+
+    @Test
+    func `Claude prompt preferences resolve the MapleBar host domain`() {
+        let domain = ClaudeOAuthKeychainPromptPreference.resolveApplicationDefaultsDomain(
+            bundleIdentifier: "com.romanfabiian.maplebar.debug.widget",
+            bundleURL: nil,
+            executableURL: nil,
+            invocationURL: nil)
+        #expect(domain == "com.romanfabiian.maplebar.debug")
+    }
 }

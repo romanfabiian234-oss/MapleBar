@@ -26,7 +26,8 @@ public enum ClaudeOAuthKeychainPromptPreference {
     private static let userDefaultsKey = "claudeOAuthKeychainPromptMode"
 
     static var applicationDefaultsDomain: String {
-        self.resolveApplicationDefaultsDomain(
+        if MapleBarIdentity.isMapleBar { return MapleBarIdentity.preferencesDomain }
+        return self.resolveApplicationDefaultsDomain(
             bundleIdentifier: Bundle.main.bundleIdentifier,
             bundleURL: Bundle.main.bundleURL,
             executableURL: Bundle.main.executableURL,
@@ -149,6 +150,9 @@ public enum ClaudeOAuthKeychainPromptPreference {
 
     private static func defaultsDomain(forBundleIdentifier bundleIdentifier: String?) -> String? {
         guard let bundleIdentifier else { return nil }
+        if let mapleDomain = MapleBarIdentity.applicationBundleID(for: bundleIdentifier) {
+            return mapleDomain
+        }
         // Check debug first because its identifier is a child of the release identifier.
         if bundleIdentifier == self.debugApplicationDefaultsDomain
             || bundleIdentifier.hasPrefix("\(self.debugApplicationDefaultsDomain).")

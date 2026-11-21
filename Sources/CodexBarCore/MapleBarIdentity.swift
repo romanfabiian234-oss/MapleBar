@@ -30,6 +30,10 @@ public enum MapleBarIdentity {
         self.isMapleBar ? "com.romanfabiian.maplebar" : "com.steipete.codexbar"
     }
 
+    public static var preferencesDomain: String {
+        self.currentApplicationBundleID ?? self.historyStorageName
+    }
+
     public static let cacheService = "com.romanfabiian.maplebar.cache"
     public static let keychainService = "com.romanfabiian.MapleBar"
 
