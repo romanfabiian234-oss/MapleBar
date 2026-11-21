@@ -16,13 +16,31 @@ public actor SessionToolActivityStore {
     public init() {}
 
     public func load(source: SessionToolActivitySource) throws -> SessionToolActivitySnapshot {
+        try self.load(source: source, allowConcurrentAppend: false)
+    }
+
+    /// Agent Monitor only needs summaries of records committed before the scan began.
+    /// Details still require an unchanged snapshot so byte offsets cannot point at stale records.
+    public func loadPreview(source: SessionToolActivitySource) throws -> SessionToolActivitySnapshot {
+        try self.load(source: source, allowConcurrentAppend: true)
+    }
+
+    private func load(
+        source: SessionToolActivitySource,
+        allowConcurrentAppend: Bool) throws -> SessionToolActivitySnapshot
+    {
         try Task.checkCancellation()
         let stamp = try Self.stamp(source.fileURL)
         if let cached = self.cache[source], Self.matches(cached, stamp) { return cached }
-        let snapshot = try Self.scan(source: source, stamp: stamp)
+        var snapshot = try Self.scan(source: source, stamp: stamp)
         try Task.checkCancellation()
-        guard try Self.matches(snapshot, Self.stamp(source.fileURL)) else {
-            throw SessionToolActivityError.sourceChanged
+        let current = try Self.stamp(source.fileURL)
+        if !Self.matches(snapshot, current) {
+            guard allowConcurrentAppend, current.number == stamp.number, current.size > stamp.size,
+                  current.modified >= stamp.modified else { throw SessionToolActivityError.sourceChanged }
+            // A growing log can only supply a point-in-time preview. Re-read it on the next refresh.
+            snapshot.isPartial = true
+            return snapshot
         }
         self.cache[source] = snapshot
         self.recentSources.removeAll { $0 == source }

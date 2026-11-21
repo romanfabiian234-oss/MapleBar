@@ -57,7 +57,7 @@ public struct SessionToolActivitySnapshot: Sendable, Equatable {
     public let source: SessionToolActivitySource
     public let operations: [SessionToolOperation]
     public let ignoredRecordCount: Int
-    public let isPartial: Bool
+    public internal(set) var isPartial: Bool
     public let fileSize: UInt64
     public let modificationDate: Date
     /// Distinguishes a replaced file even when its size and modification date are preserved.

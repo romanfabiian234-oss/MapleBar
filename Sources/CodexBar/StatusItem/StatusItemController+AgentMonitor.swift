@@ -18,6 +18,7 @@ extension StatusItemController {
                 return AgentMonitorUsageRevision(
                     configuration: CodexWorkspacesWindowController.inspectorConfiguration(
                         store: self.store, settings: self.settings),
+                    // Provider-specific by design: only Codex publishes the Workspaces usage snapshot.
                     tokenPublicationRevision: self.store.tokenSnapshotPublicationRevision(for: .codex))
             },
             openCosts: { [weak self] in

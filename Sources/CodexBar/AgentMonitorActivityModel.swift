@@ -34,6 +34,7 @@ final class AgentMonitorActivityModel {
     func select(_ session: AgentSession) {
         self.clear()
         self.selectedSession = session
+        // Provider-specific by design: the operation index reads the local Codex transcript schema.
         guard session.provider == .codex else {
             self.message = "История инструментов доступна только для локальных сессий Codex."
             return
@@ -48,7 +49,7 @@ final class AgentMonitorActivityModel {
         self.isLoading = true
         self.loadTask = Task { [weak self] in
             do {
-                let snapshot = try await SessionToolActivityStore.shared.load(source: source)
+                let snapshot = try await SessionToolActivityStore.shared.loadPreview(source: source)
                 guard let self, !Task.isCancelled, self.generation == generation else { return }
                 self.operations = Array(snapshot.operations.prefix(60))
                 self.isPartial = snapshot.isPartial || snapshot.operations.count > 60
@@ -85,6 +86,7 @@ final class AgentMonitorActivityModel {
     /// Re-reads only the existing Workspaces cache after an index publication.
     /// Rapid notifications are coalesced; changing account scope clears stale values immediately.
     func scheduleCachedUsageReload(clearStale: Bool = false) {
+        // Provider-specific by design: only Codex sessions are represented in the Workspaces usage cache.
         guard let session = self.selectedSession, session.provider == .codex else { return }
         self.usageReloadTask?.cancel()
         if clearStale {
@@ -110,6 +112,7 @@ final class AgentMonitorActivityModel {
     }
 
     func refreshCachedUsage() {
+        // Provider-specific by design: the cache lookup requires a local Codex session ID.
         guard let session = self.selectedSession, session.provider == .codex else { return }
         self.usageReloadTask?.cancel()
         self.usageReloadTask = nil
