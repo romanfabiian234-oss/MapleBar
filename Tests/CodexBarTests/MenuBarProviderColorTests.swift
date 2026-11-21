@@ -455,8 +455,10 @@ struct MenuBarProviderColorTests {
                 NSGraphicsContext.saveGraphicsState()
                 NSGraphicsContext.current = ctx
 
-                let bgColor: NSColor = if c.isHighlighted {
-                    .selectedContentBackgroundColor
+                // Use a neutral selection background so the test measures provider tint on
+                // the rendered content independently of the Mac's accent color.
+                let bgColor = if c.isHighlighted {
+                    NSColor(srgbRed: 0.30, green: 0.30, blue: 0.30, alpha: 1.0)
                 } else if c.isDark {
                     NSColor(srgbRed: 0.14, green: 0.15, blue: 0.17, alpha: 1.0)
                 } else {
