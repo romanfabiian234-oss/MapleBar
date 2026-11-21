@@ -61,7 +61,7 @@
 		DC18F9CF3EFE89A73C796F8A /* ProviderPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderPager.swift; sourceTree = "<group>"; };
 		E09EE9A805DF69C250848E39 /* CodexBarAccountUsageWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexBarAccountUsageWidget.swift; sourceTree = "<group>"; };
 		E430B27E4F28973A5E77EA3F /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
-		E7789C4095C40CF60759F2B7 /* CodexBarWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CodexBarWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E7789C4095C40CF60759F2B7 /* MapleBarWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MapleBarWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFBE36CB6481E7133E2A5CF3 /* CodexBar */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CodexBar; path = ..; sourceTree = SOURCE_ROOT; };
 		F3AEAC3959EE7A8CF962EF27 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F660CA270A83A7FB48F37E28 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -134,7 +134,7 @@
 		B7E03090CEF29F6B74205FAE /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				E7789C4095C40CF60759F2B7 /* CodexBarWidgetExtension.appex */,
+				E7789C4095C40CF60759F2B7 /* MapleBarWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -167,8 +167,8 @@
 			packageProductDependencies = (
 				140C60DAC1DE9A8AE19E58FE /* CodexBarCore */,
 			);
-			productName = CodexBarWidgetExtension;
-			productReference = E7789C4095C40CF60759F2B7 /* CodexBarWidgetExtension.appex */;
+			productName = MapleBarWidget;
+			productReference = E7789C4095C40CF60759F2B7 /* MapleBarWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -426,7 +426,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CODEXBAR_WIDGET_BUNDLE_ID)";
-				PRODUCT_NAME = CodexBarWidget;
+				PRODUCT_NAME = MapleBarWidget;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
 			};
@@ -445,7 +445,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CODEXBAR_WIDGET_BUNDLE_ID)";
-				PRODUCT_NAME = CodexBarWidget;
+				PRODUCT_NAME = MapleBarWidget;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
 			};

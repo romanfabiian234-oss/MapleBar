@@ -1,3 +1,4 @@
+import CodexBarCore
 import Foundation
 import Observation
 
@@ -18,7 +19,7 @@ final class HTTPServerController {
     init(
         configURL: URL,
         helperURL: URL = Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Helpers/CodexBarCLI"))
+            .appendingPathComponent("Contents/Helpers/\(MapleBarIdentity.cliExecutableName)"))
     {
         self.configURL = configURL
         self.helperURL = helperURL

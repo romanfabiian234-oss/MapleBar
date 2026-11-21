@@ -147,8 +147,7 @@ final class AgentMonitorModel {
         self.observationVersion += 1
         self.eventWatcher?.stop()
         self.snapshot = nil
-        self.selectedFile = nil
-        self.diffText = ""
+        self.clearDiffSelection()
         self.errorMessage = nil
         self.requestRefresh()
     }
@@ -179,15 +178,13 @@ final class AgentMonitorModel {
             let previous = self.snapshot
             self.snapshot = current
             self.errorMessage = nil
-            if previous?.root != current.root ||
-                !current.files.contains(where: { $0.path == self.selectedFile })
+            if previous?.root == current.root, let selectedFile = self.selectedFile,
+               let file = current.files.first(where: { $0.path == selectedFile })
             {
-                self.selectedFile = nil
-                self.diffText = ""
-            } else if previous != current, let selectedFile = self.selectedFile,
-                      let file = current.files.first(where: { $0.path == selectedFile })
-            {
-                self.selectFile(file)
+                // Status and line counts can be identical even when the file contents have changed.
+                self.loadDiff(for: file, root: current.root)
+            } else {
+                self.clearDiffSelection()
             }
         } catch {
             guard self.monitoringTask != nil, self.directory == directory,
@@ -196,15 +193,13 @@ final class AgentMonitorModel {
             self.eventWatcher?.stop()
             self.errorMessage = error.localizedDescription
             self.snapshot = nil
-            self.selectedFile = nil
-            self.diffText = ""
+            self.clearDiffSelection()
         }
     }
 
     func selectSession(_ session: AgentSession) {
         if let cwd = session.cwd { self.selectDirectory(cwd) }
-        self.selectedFile = nil
-        self.diffText = ""
+        self.clearDiffSelection()
         self.activity.select(session)
     }
 
@@ -213,6 +208,17 @@ final class AgentMonitorModel {
         self.activity.clear()
         self.selectedFile = file.path
         self.diffText = "Загрузка изменений…"
+        self.loadDiff(for: file, root: root)
+    }
+
+    private func clearDiffSelection() {
+        self.diffTask?.cancel()
+        self.diffTask = nil
+        self.selectedFile = nil
+        self.diffText = ""
+    }
+
+    private func loadDiff(for file: GitChangedFile, root: String) {
         self.diffTask?.cancel()
         self.diffTask = Task {
             do {

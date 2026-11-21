@@ -36,6 +36,31 @@ struct GitWorktreeMonitorTests {
     }
 
     @Test
+    func `selected tracked filenames are literal in staged and unstaged diffs`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let selected = root.appendingPathComponent("report[1].txt")
+        let other = root.appendingPathComponent("report1.txt")
+        for file in [selected, other] {
+            try "original\n".write(to: file, atomically: true, encoding: .utf8)
+        }
+        try self.git(["add", "."], at: root)
+        try self.git(["commit", "-qm", "baseline"], at: root)
+
+        try "selected staged\n".write(to: selected, atomically: true, encoding: .utf8)
+        try "other staged\n".write(to: other, atomically: true, encoding: .utf8)
+        try self.git(["add", "."], at: root)
+        try "selected unstaged\n".write(to: selected, atomically: true, encoding: .utf8)
+        try "other unstaged\n".write(to: other, atomically: true, encoding: .utf8)
+
+        let diff = try GitWorktreeReader().diff(at: root.path, path: selected.lastPathComponent, isUntracked: false)
+        #expect(diff.contains("+selected staged"))
+        #expect(diff.contains("+selected unstaged"))
+        #expect(!diff.contains("other staged"))
+        #expect(!diff.contains("other unstaged"))
+    }
+
+    @Test
     func `empty Git repository does not require HEAD`() throws {
         let root = try self.makeRepository()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -91,6 +116,20 @@ struct GitWorktreeMonitorTests {
         }
         #expect(throws: GitWorktreeError.self) {
             try GitWorktreeReader().diff(at: root.path, path: "/etc/passwd", isUntracked: false)
+        }
+        #expect(throws: GitWorktreeError.invalidPath) {
+            try GitWorktreeReader().diff(at: root.path, path: ".git/config", isUntracked: true)
+        }
+    }
+
+    @Test
+    func `oversized untracked files are rejected before preview`() throws {
+        let root = try self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("large.txt")
+        try Data(repeating: 65, count: 100 * 1024).write(to: file)
+        #expect(throws: GitWorktreeError.tooMuchOutput) {
+            try GitWorktreeReader().diff(at: root.path, path: "large.txt", isUntracked: true)
         }
     }
 

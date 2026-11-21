@@ -33,12 +33,12 @@ if [[ ! -x "$APP_BUNDLE/Contents/MacOS/MapleBar" ]]; then
   echo "ERROR: Launch smoke check: missing executable in ${APP_BUNDLE}" >&2
   exit 1
 fi
-if [[ ! -x "$APP_BUNDLE/Contents/Helpers/CodexBarCLI" ]]; then
-  echo "ERROR: Launch smoke check: missing Helpers/CodexBarCLI in ${APP_BUNDLE}" >&2
+if [[ ! -x "$APP_BUNDLE/Contents/Helpers/MapleBarCLI" ]]; then
+  echo "ERROR: Launch smoke check: missing Helpers/MapleBarCLI in ${APP_BUNDLE}" >&2
   exit 1
 fi
 if [[ ! -d "$APP_BUNDLE/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
-  echo "ERROR: Launch smoke check: missing CodexBarCore resource bundle beside Helpers/CodexBarCLI" >&2
+  echo "ERROR: Launch smoke check: missing CodexBarCore resource bundle beside Helpers/MapleBarCLI" >&2
   exit 1
 fi
 
@@ -79,9 +79,9 @@ trap cleanup EXIT INT TERM
 
 cp -R "$APP_BUNDLE" "$SMOKE_DIR/MapleBar.app"
 SMOKE_BIN="$SMOKE_DIR/MapleBar.app/Contents/MacOS/MapleBar"
-CLI_BIN="$SMOKE_DIR/MapleBar.app/Contents/Helpers/CodexBarCLI"
+CLI_BIN="$SMOKE_DIR/MapleBar.app/Contents/Helpers/MapleBarCLI"
 CLI_SYMLINK_DIR="$SMOKE_DIR/bin"
-CLI_SYMLINK="$CLI_SYMLINK_DIR/codexbar"
+CLI_SYMLINK="$CLI_SYMLINK_DIR/maplebar"
 SMOKE_LOG="$SMOKE_DIR/launch.log"
 PROBE_LOG="$SMOKE_DIR/probe.log"
 CLI_PROBE_LOG="$SMOKE_DIR/cli-probe.log"
@@ -93,6 +93,8 @@ mkdir -p "$SMOKE_HOME/.config/maplebar" "$SMOKE_DIR/tmp"
 cat > "$SMOKE_HOME/.config/maplebar/config.json" <<'JSON'
 {"providers":[{"id":"codex","enabled":false},{"id":"claude","enabled":false}]}
 JSON
+mkdir -p "$SMOKE_HOME/.config/codexbar"
+printf '%s\n' 'upstream sentinel; loading this file must fail' > "$SMOKE_HOME/.config/codexbar/config.json"
 SMOKE_ENV=(/usr/bin/env -i
   "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
   "HOME=$SMOKE_HOME"
@@ -189,6 +191,14 @@ if [[ "$CLI_SYMLINK_PROBE_STATUS" -ne 0 ]] || ! grep -q "CODEXBAR_RESOURCE_SMOKE
   fail_with_cli_symlink_probe_log "Launch smoke check FAILED: symlinked packaged Helpers CLI cannot load CodexBarCore resources without the build checkout. Exit status: ${CLI_SYMLINK_PROBE_STATUS}."
 fi
 log "Launch smoke check: symlinked Helpers CLI resource probe OK."
+
+log "Launch smoke check: verifying the CLI reached through a symlink selects MapleBar's config."
+if ! sandbox-exec -p "$SANDBOX_PROFILE" "${SMOKE_ENV[@]}" /usr/bin/env \
+  "CODEXBAR_CONFIG=$SMOKE_HOME/.config/codexbar/config.json" \
+  "$CLI_SYMLINK" config validate >"$CLI_SYMLINK_PROBE_LOG" 2>&1 ||
+  ! grep -q "Config: OK" "$CLI_SYMLINK_PROBE_LOG"; then
+  fail_with_cli_symlink_probe_log "Launch smoke check FAILED: the CLI did not use the isolated MapleBar config."
+fi
 
 # Phase 1 (deterministic, headless-safe): CODEXBAR_RESOURCE_SMOKE=1 makes the
 # app force the resource loads that trapped in 0.48.0 and exit before any UI.

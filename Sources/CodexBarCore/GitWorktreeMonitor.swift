@@ -36,6 +36,7 @@ public enum GitWorktreeError: Error, LocalizedError {
     case notRepository
     case tooMuchOutput
     case invalidPath
+    case timedOut
 
     public var errorDescription: String? {
         switch self {
@@ -43,6 +44,7 @@ public enum GitWorktreeError: Error, LocalizedError {
         case .notRepository: "Choose a directory inside a Git repository."
         case .tooMuchOutput: "Git output exceeded the safe preview limit."
         case .invalidPath: "The selected file path is invalid."
+        case .timedOut: "Git took too long to inspect this worktree."
         }
     }
 }
@@ -86,8 +88,9 @@ public struct GitWorktreeReader: Sendable {
     }
 
     public func diff(at directory: String, path: String, isUntracked: Bool) throws -> String {
+        let components = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\0"),
-              !path.split(separator: "/", omittingEmptySubsequences: false).contains("..")
+              !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || $0.lowercased() == ".git" })
         else { throw GitWorktreeError.invalidPath }
         let root = try self.repositoryRoot(at: directory)
         if isUntracked {
@@ -166,32 +169,37 @@ public struct GitWorktreeReader: Sendable {
     {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", directory] + arguments
+        process.arguments = [
+            "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-C", directory,
+        ] + arguments
+        process.environment = [
+            "HOME": NSHomeDirectory(),
+            "PATH": "/usr/bin:/bin",
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_NO_LAZY_FETCH": "1",
+        ]
+        process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
+        let capture = ProcessPipeCapture(pipe: output, maxBytes: limit + 1)
+        let completed = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in completed.signal() }
         do {
             try process.run()
         } catch {
             throw GitWorktreeError.unavailable
         }
-        // Consume only bounded output; do not hold the entire diff in memory.
-        var data = Data()
-        do {
-            while let chunk = try output.fileHandleForReading.read(upToCount: 8192), !chunk.isEmpty {
-                if data.count + chunk.count > limit {
-                    if process.isRunning { process.terminate() }
-                    process.waitUntilExit()
-                    throw GitWorktreeError.tooMuchOutput
-                }
-                data.append(chunk)
-            }
-        } catch {
-            if process.isRunning { process.terminate() }
-            process.waitUntilExit()
-            throw error
+        defer { ProcessExitRelease.afterExit(process) }
+        capture.start()
+        if completed.wait(timeout: .now() + .seconds(5)) == .timedOut {
+            SubprocessRunner.terminateProcess(process, processGroup: nil)
+            capture.stop()
+            throw GitWorktreeError.timedOut
         }
-        process.waitUntilExit()
+        let data = capture.finishSynchronously(timeout: 0.5)
+        guard data.count <= limit else { throw GitWorktreeError.tooMuchOutput }
+        guard capture.reachedEOF else { throw GitWorktreeError.timedOut }
         guard process.terminationStatus == 0 ||
             (allowDifferenceExit && process.terminationStatus == 1)
         else { throw GitWorktreeError.notRepository }

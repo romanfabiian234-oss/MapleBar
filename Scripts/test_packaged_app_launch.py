@@ -25,7 +25,7 @@ class PackagedAppLaunchTests(unittest.TestCase):
             profiles = root / "profiles.jsonl"
             stubs = root / "bin"
             stubs.mkdir()
-            app = root / "CodexBar.app"
+            app = root / "MapleBar.app"
             (app / "Contents/Helpers/CodexBar_CodexBarCore.bundle").mkdir(parents=True)
             child = f"#!{sys.executable}\n" + textwrap.dedent(f"""\
                 import json, os, sys, time
@@ -39,6 +39,11 @@ class PackagedAppLaunchTests(unittest.TestCase):
                 assert home.parent.parent == Path({str(temporary)!r})
                 config = Path(os.environ['CODEXBAR_CONFIG'])
                 assert config.is_relative_to(home)
+                config_check = sys.argv[1:] == ['config', 'validate']
+                if config_check:
+                    assert config == home / '.config/codexbar/config.json'
+                    assert config.read_text().startswith('upstream sentinel')
+                    config = home / '.config/maplebar/config.json'
                 providers = json.loads(config.read_text())['providers']
                 assert providers and all(p.get('enabled') is False for p in providers)
                 assert Path(os.environ['XDG_CONFIG_HOME']).is_relative_to(home)
@@ -48,13 +53,13 @@ class PackagedAppLaunchTests(unittest.TestCase):
                 assert ('SWIFT_TESTING' not in os.environ) if webkit else os.environ['SWIFT_TESTING'] == '1'
                 if webkit:
                     assert os.environ['CODEXBAR_DISABLE_KEYCHAIN_ACCESS'] == '1'
-                    stores = home / 'Library/WebKit/com.steipete.codexbar/WebsiteDataStore'
+                    stores = home / 'Library/WebKit/com.romanfabiian.maplebar/WebsiteDataStore'
                     assert (stores / '11111111-1111-4111-8111-111111111111').is_dir()
                 for key in ['CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS',
                             'CODEXBAR_TEST_CODEX_FILE_ISOLATION', 'CODEXBAR_TEST_SESSION_FILE_ISOLATION']:
                     assert os.environ[key] == '1', key
                 resource = os.environ.get('CODEXBAR_RESOURCE_SMOKE')
-                if resource is None and not webkit:
+                if resource is None and not webkit and not config_check:
                     args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
                     assert args['-iCloudSyncEnabled'] == 'NO'
                     assert args['-debugDisableKeychainAccess'] == 'YES'
@@ -65,12 +70,14 @@ class PackagedAppLaunchTests(unittest.TestCase):
                                           'webkit': webkit}}) + '\\n')
                 if resource == '1':
                     print('CODEXBAR_RESOURCE_SMOKE_OK')
+                elif config_check:
+                    print('Config: OK')
                 elif webkit:
                     print('CODEXBAR_WEBKIT_SMOKE_OK')
                 else:
                     time.sleep(60)
                 """)
-            for relative in ["Contents/MacOS/CodexBar", "Contents/Helpers/CodexBarCLI"]:
+            for relative in ["Contents/MacOS/MapleBar", "Contents/Helpers/MapleBarCLI"]:
                 executable = app / relative
                 executable.parent.mkdir(parents=True, exist_ok=True)
                 executable.write_text(child)
@@ -108,12 +115,12 @@ class PackagedAppLaunchTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             observations = [json.loads(line) for line in receipts.read_text().splitlines()]
-            self.assertEqual([r["resource"] for r in observations], ["1", "1", "1", None, None])
-            self.assertEqual([r["webkit"] for r in observations], [None, None, None, "1", None])
+            self.assertEqual([r["resource"] for r in observations], ["1", "1", None, "1", None, None])
+            self.assertEqual([r["webkit"] for r in observations], [None, None, None, None, "1", None])
             self.assertEqual([r["executable"] for r in observations],
-                             ["CodexBarCLI", "codexbar", "CodexBar", "CodexBar", "CodexBar"])
+                             ["MapleBarCLI", "maplebar", "maplebar", "MapleBar", "MapleBar", "MapleBar"])
             sandbox_profiles = [json.loads(line) for line in profiles.read_text().splitlines()]
-            self.assertEqual(len(sandbox_profiles), 5)
+            self.assertEqual(len(sandbox_profiles), 6)
             for profile in sandbox_profiles:
                 self.assertIn('(deny network*)', profile)
                 self.assertIn('(deny mach-lookup (global-name "com.apple.cfprefsd.agent"))', profile)

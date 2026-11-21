@@ -33,7 +33,7 @@ For the current feature scope and limitations, see [Agent Monitor](docs/AGENT_MO
 | `GitWorktreeReader` / FSEvents | Read-only Git changes and file notifications |
 | `Scripts/` and `.github/workflows/` | Build, tests and signed releases |
 
-The source still retains legacy `CodexBar` executable names and configuration paths. Independent packaging is incomplete. See [Architecture](docs/architecture.md).
+MapleBar installs as `MapleBar.app` with its own icon, widget, CLI, helper and persistent data. SwiftPM targets retain their upstream names for source compatibility. See [Architecture](docs/architecture.md).
 
 ## Development
 
@@ -45,7 +45,7 @@ swift test
 ./START.command
 ```
 
-**First Mac test:** run `./START.command` from a checked-out copy of this PR. It builds a local **MapleBar.app** debug preview if absent, verifies its independent identifier and launches it without installing anything in `/Applications`. The installed CodexBar is not closed or replaced.
+**First Mac test:** run `./START.command` from a checked-out copy of this PR. It rebuilds the local **MapleBar.app** preview, verifies its identifier and launches it from the checkout. Open **Agent Monitor…** from the menu bar. To use the optional CLI, run `MapleBar.app/Contents/Helpers/MapleBarCLI --help` or install the separate `maplebar` shortcut from Advanced Settings.
 
 The first preview does **not** access Keychain or install Sparkle updates. It uses separate settings, logs and `~/.config/maplebar/config.json`. Provider integrations requiring Keychain may show as unavailable until isolation is fully validated. The original CodexBar project and modules remain attributed under the MIT license.
 

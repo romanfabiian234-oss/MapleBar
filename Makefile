@@ -13,14 +13,12 @@ start-debug:
 	./Scripts/compile_and_run.sh
 
 start-release:
-	./Scripts/package_app.sh release
-	pkill -x CodexBar || pkill -f CodexBar.app || true
-	cd /Users/steipete/Projects/codexbar && open -n /Users/steipete/Projects/codexbar/CodexBar.app
+	./Scripts/compile_and_run.sh
 
 restart: start
 
 stop:
-	pkill -x CodexBar || pkill -f CodexBar.app || true
+	./Scripts/compile_and_run.sh --stop
 
 check lint:
 	./Scripts/lint.sh $(if $(filter Linux,$(shell uname -s)),lint-linux,lint)

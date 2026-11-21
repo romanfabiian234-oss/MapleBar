@@ -10,6 +10,8 @@ LOCK_KEY="$(printf '%s' "${ROOT_DIR}" | shasum -a 256 | cut -c1-8)"
 LOCK_DIR="${TMPDIR:-/tmp}/maplebar-compile-and-run-${LOCK_KEY}"
 LOCK_PID_FILE="${LOCK_DIR}/pid"
 WAIT_FOR_LOCK=0
+LOCK_HELD=0
+STOP_ONLY=0
 RUN_TESTS=0
 DEBUG_LLDB=0
 RELEASE_ARCHES=""
@@ -98,7 +100,7 @@ run_step() {
 }
 
 cleanup() {
-  if [[ -d "${LOCK_DIR}" ]]; then
+  if [[ "$LOCK_HELD" == 1 && $(cat "$LOCK_PID_FILE" 2>/dev/null) == "$$" ]]; then
     rm -rf "${LOCK_DIR}"
   fi
 }
@@ -107,6 +109,7 @@ acquire_lock() {
   while true; do
     if mkdir "${LOCK_DIR}" 2>/dev/null; then
       echo "$$" > "${LOCK_PID_FILE}"
+      LOCK_HELD=1
       return 0
     fi
 
@@ -131,16 +134,28 @@ acquire_lock() {
   done
 }
 
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+checkout_maplebar_pids() {
+  local pid command
+  while IFS= read -r pid; do
+    command="$(ps -ww -p "$pid" -o comm= 2>/dev/null)" || continue
+    if [[ "$command" == "$APP_PROCESS_PATTERN" ]]; then
+      printf '%s\n' "$pid"
+    fi
+  done < <(pgrep -x MapleBar || true)
+}
 
 stop_checkout_maplebar() {
-  # Only this checkout's app path is in scope; never kill by process name.
-  if ! pgrep -f "$APP_PROCESS_PATTERN" >/dev/null 2>&1; then
-    return 0
-  fi
-  pkill -f "$APP_PROCESS_PATTERN" 2>/dev/null || true
+  # Match the actual executable path before signaling a candidate.
+  local pid
+  while IFS= read -r pid; do
+    kill "$pid" 2>/dev/null || true
+  done < <(checkout_maplebar_pids)
   for _ in {1..25}; do
-    if ! pgrep -f "$APP_PROCESS_PATTERN" >/dev/null 2>&1; then
+    if [[ -z $(checkout_maplebar_pids) ]]; then
       return 0
     fi
     sleep 0.2
@@ -152,19 +167,26 @@ stop_checkout_maplebar() {
 for arg in "$@"; do
   case "${arg}" in
     --wait|-w) WAIT_FOR_LOCK=1 ;;
+    --stop) STOP_ONLY=1 ;;
     --test|-t) RUN_TESTS=1 ;;
     --debug-lldb) DEBUG_LLDB=1 ;;
     --clear-adhoc-keychain) CLEAR_ADHOC_KEYCHAIN=1 ;;
     --release-universal) RELEASE_ARCHES="arm64 x86_64" ;;
     --release-arches=*) RELEASE_ARCHES="${arg#*=}" ;;
     --help|-h)
-      log "Usage: $(basename "$0") [--wait] [--test] [--debug-lldb] [--clear-adhoc-keychain] [--release-universal] [--release-arches=\"arm64 x86_64\"]"
+      log "Usage: $(basename "$0") [--stop] [--wait] [--test] [--debug-lldb] [--clear-adhoc-keychain] [--release-universal] [--release-arches=\"arm64 x86_64\"]"
       exit 0
       ;;
     *)
       ;;
   esac
 done
+
+if [[ "$STOP_ONLY" == 1 ]]; then
+  acquire_lock
+  stop_checkout_maplebar
+  exit 0
+fi
 
 ensure_swift_version
 resolve_signing_mode
@@ -222,7 +244,7 @@ fi
 
 # 5) Verify the app stays up for at least a moment (launch can be >1s on some systems).
 for _ in {1..10}; do
-  if pgrep -f "${APP_PROCESS_PATTERN}" >/dev/null 2>&1; then
+  if [[ -n $(checkout_maplebar_pids) ]]; then
     log "OK: MapleBar is running."
     exit 0
   fi

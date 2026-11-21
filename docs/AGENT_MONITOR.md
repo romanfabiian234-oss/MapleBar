@@ -10,6 +10,7 @@ This fork adds a small, read-only macOS Agent Monitor as a separate window. Open
 - Select an observed local agent's working directory or choose a Git project manually.
 - Shows changed files as a nested, expandable folder tree with Git status and staged/unstaged added/removed line counts.
 - Select a file to preview the bounded Git diff in the expanded window; use the expand/collapse control to switch between compact (540×480) and detailed (1170×700) layouts.
+- A worktree refresh also reloads the selected diff when line counts stay the same. File previews use literal paths, so Git wildcard characters in filenames do not select neighbouring files.
 - Shows a small hover summary of current Git changes.
 - **Cost report…** opens the **existing Codex Workspaces** window with its existing estimates; it does **not** calculate an additional charge or duplicate the token index.
 - Uses recursive macOS FSEvents while the monitor window is open; bursts are coalesced, and a 30-second fallback check handles missed or unavailable events. Git runs off the main actor with bounded output. The watcher and refresh task stop on window close.
@@ -26,9 +27,7 @@ The displayed operations are a **completed-event history**, not guaranteed live 
 - Structured, authenticated per-agent event adapters and reliable attribution across concurrent processes.
 - Verify FSEvents responsiveness and CPU/RAM usage on an actual Mac, including larger repositories, sleep/wake, rapid edits and permissions failures.
 - Independent sandboxed file-monitor permission model and per-file history beyond Git diffs.
-- A fork-specific, signed, notarized release and Sparkle update feed. The repository currently retains the upstream CodexBar application identity/update infrastructure. An automatic installer that silently replaces any existing CodexBar.app would risk overwriting the original app and cannot be safely enabled before fork identity, signing and rollback verification are complete.
+- A signed, notarized release and verified update and rollback through the separate MapleBar Sparkle feed. See [MapleBar updates](MAPLEBAR_UPDATES.md).
 
 ## Verification
 The new parser has unit tests for staged/unstaged/untracked paths, filenames containing spaces, unborn Git branches and rejected path escapes. macOS UI build/tests must pass before merging this preview into `main`.
-
-Existing documentation, original feature flags and update behavior are unchanged by this feature.

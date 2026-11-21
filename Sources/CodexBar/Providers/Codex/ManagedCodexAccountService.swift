@@ -73,7 +73,7 @@ struct ManagedCodexHomeFactory: ManagedCodexHomeProducing {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.homeDirectoryForCurrentUser
         return base
-            .appendingPathComponent("CodexBar", isDirectory: true)
+            .appendingPathComponent(MapleBarIdentity.storageName, isDirectory: true)
             .appendingPathComponent("managed-codex-homes", isDirectory: true)
     }
 }

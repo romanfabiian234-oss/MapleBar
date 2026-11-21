@@ -437,6 +437,7 @@ public struct TTYCommandRunner {
         _ name: String,
         environment: [String: String] = ProcessInfo.processInfo.environment) -> String?
     {
+        let name = MapleBarIdentity.isMapleBar && name == "CodexBarClaudeWatchdog" ? "MapleBarClaudeWatchdog" : name
         let key = "CODEXBAR_HELPER_\(name.uppercased())"
         if let override = environment[key] ?? ProcessInfo.processInfo.environment[key],
            FileManager.default.isExecutableFile(atPath: override)

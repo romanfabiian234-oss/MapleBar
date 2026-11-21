@@ -76,7 +76,8 @@ struct CodexBarApp: App {
         let storedLevel = CodexBarLog.parseLevel(UserDefaults.standard.string(forKey: "debugLogLevel")) ?? .verbose
         let level = CodexBarLog.parseLevel(env["CODEXBAR_LOG_LEVEL"]) ?? storedLevel
         CodexBarLog.bootstrapIfNeeded(.init(
-            destination: .oslog(subsystem: MapleBarIdentity.isMapleBar ? MapleBarIdentity.bundleID : "com.steipete.codexbar"),
+            destination: .oslog(subsystem: MapleBarIdentity.isMapleBar ? MapleBarIdentity
+                .bundleID : "com.steipete.codexbar"),
             level: level,
             json: false))
 
@@ -152,7 +153,8 @@ struct CodexBarApp: App {
             }
             CommandGroup(replacing: .help) {
                 Button {
-                    guard let url = URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar/blob/main/README.md")
+                    guard let url =
+                        URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar/blob/main/README.md")
                     else { return }
                     NSWorkspace.shared.open(url)
                 } label: {
@@ -377,7 +379,7 @@ private func makeUpdaterController() -> UpdaterProviding {
         return DisabledUpdaterController(unavailableReason: "Updates unavailable in this build.")
     }
 
-    if InstallOrigin.isHomebrewCask(appBundleURL: bundleURL) {
+    if !MapleBarIdentity.isMapleBar, InstallOrigin.isHomebrewCask(appBundleURL: bundleURL) {
         return HomebrewUpdaterController(
             savedAutoCheck: (UserDefaults.standard.object(forKey: "autoUpdateEnabled") as? Bool) ?? true,
             notifier: HomebrewUpdateNotifier(dependencies: .live))

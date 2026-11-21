@@ -14,7 +14,7 @@ cards in Overview. The existing account source and provider selection remain unc
 [Overview account rows](configuration.md#menu-bar-controls).
 
 The **Plan Usage** submenu includes recorded remaining-quota burndown above utilization history,
-using the same Session, Weekly, and Sonnet labels. See [recorded quota burndown](widgets/burndown-proof.md)
+using the same Session, Weekly, and Sonnet labels. See [recorded quota burndown](https://github.com/romanfabiian234-oss/mausebot-bar/blob/7ef3ecfee0fa3e8a34187d0d93272937a6419d21/docs/widgets/burndown-proof.md)
 for capture-age semantics and the existing history retention/privacy behavior.
 
 OAuth history uses a stable account/profile identity after two stable credential observations corroborate that
@@ -29,7 +29,7 @@ remain credential-scoped.
 Claude supports three usage data paths plus local cost usage. The main provider pipeline uses runtime-specific
 automatic selection, but the codebase still has multiple active Claude `.auto` decision sites while the refactor is
 pending. For the exact current-state parity contract, see
-[docs/refactor/claude-current-baseline.md](refactor/claude-current-baseline.md).
+[docs/refactor/claude-current-baseline.md](https://github.com/romanfabiian234-oss/mausebot-bar/blob/7ef3ecfee0fa3e8a34187d0d93272937a6419d21/docs/refactor/claude-current-baseline.md).
 
 When an Anthropic Admin API key is configured, Claude can also show organization-level spend/messages/tokens in the
 same inline dashboard pattern used by the OpenAI API provider.
@@ -56,7 +56,7 @@ Completed requests for models without a known price keep their token usage and r
   including localized DNS/offline errors. Its original timestamp remains visible; authentication rejection still
   follows the existing invalidation and credential-owner rules.
 - A lower-level direct Claude fetcher still contains a separate `.auto` order. That inconsistency is tracked in
-  [docs/refactor/claude-current-baseline.md](refactor/claude-current-baseline.md).
+  [docs/refactor/claude-current-baseline.md](https://github.com/romanfabiian234-oss/mausebot-bar/blob/7ef3ecfee0fa3e8a34187d0d93272937a6419d21/docs/refactor/claude-current-baseline.md).
 
 With **Disable Keychain access** on, a failed background Auto CLI fetch retries after 15 minutes.
 Consecutive failures double the delay up to four hours; a successful fetch resets it. Explicit authentication
@@ -347,7 +347,7 @@ is stored on the token account in the config file and does not change quota fetc
 - Claude token accounts accept either `sessionKey` cookies or OAuth access tokens (`sk-ant-oat...`). OAuth-token
   accounts route to the OAuth path and disable cookie mode; session-key or cookie-header accounts stay in manual
   cookie mode. The exact edge-routing rules are documented in
-  [docs/refactor/claude-current-baseline.md](refactor/claude-current-baseline.md).
+  [docs/refactor/claude-current-baseline.md](https://github.com/romanfabiian234-oss/mausebot-bar/blob/7ef3ecfee0fa3e8a34187d0d93272937a6419d21/docs/refactor/claude-current-baseline.md).
 - Cookie source order:
   1) Safari: `~/Library/Cookies/Cookies.binarycookies`
   2) Chrome/Chromium forks: `~/Library/Application Support/Google/Chrome/*/Cookies`

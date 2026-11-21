@@ -6,7 +6,8 @@ struct MapleBarIsolationTests {
     @Test
     func `MapleBar matches only its own application identity`() {
         #expect(MapleBarIdentity.matches("com.romanfabiian.maplebar"))
-        #expect(MapleBarIdentity.matches("com.romanfabiian.maplebar.debug"))
+        #expect(MapleBarIdentity.matches("com.romanfabiian.maplebar.debug.widget"))
+        #expect(!MapleBarIdentity.matches("com.romanfabiian.maplebar.unrelated"))
         #expect(!MapleBarIdentity.matches("com.steipete.codexbar"))
         #expect(!MapleBarIdentity.matches("com.steipete.codexbar.debug"))
         #expect(!MapleBarIdentity.matches(nil))
@@ -60,4 +61,12 @@ struct MapleBarIsolationTests {
         #expect(maple != legacy)
     }
 
+    @Test
+    func `widgets share their own host app group including the debug group`() {
+        let team = "TESTTEAM01"
+        for bundleID in [MapleBarIdentity.bundleID, "\(MapleBarIdentity.bundleID).debug"] {
+            #expect(AppGroupSupport.currentGroupID(teamID: team, bundleID: "\(bundleID).widget") ==
+                AppGroupSupport.currentGroupID(teamID: team, bundleID: bundleID))
+        }
+    }
 }

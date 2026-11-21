@@ -533,7 +533,7 @@ build_widget_extension() {
   local archs="${ARCH_LIST[*]}"
 
   mkdir -p "$derived_dir"
-  echo "Building CodexBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
+  echo "Building MapleBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
   xcodebuild \
     -project "$project_dir" \
     -scheme CodexBarWidgetExtension \
@@ -560,13 +560,13 @@ build_widget_extension() {
       kill "$xcodebuild_pid" 2>/dev/null || true
       wait "$xcodebuild_pid" 2>/dev/null || true
       tail -80 "$build_log" >&2 || true
-      echo "ERROR: Timed out building CodexBarWidget extension after ${timeout_seconds}s" >&2
+      echo "ERROR: Timed out building MapleBarWidget extension after ${timeout_seconds}s" >&2
       exit 1
     fi
     sleep 5
     elapsed=$((elapsed + 5))
     if (( elapsed > 0 && elapsed % 60 == 0 )); then
-      echo "Still building CodexBarWidget extension (${elapsed}s)..." >&2
+      echo "Still building MapleBarWidget extension (${elapsed}s)..." >&2
     fi
   done
   if ! wait "$xcodebuild_pid"; then
@@ -575,9 +575,9 @@ build_widget_extension() {
     exit 1
   fi
 
-  local appex="$derived_dir/Build/Products/${xcode_conf}/CodexBarWidget.appex"
-  if [[ ! -f "$appex/Contents/MacOS/CodexBarWidget" ]]; then
-    echo "ERROR: Missing Xcode-built CodexBarWidget.appex at ${appex}" >&2
+  local appex="$derived_dir/Build/Products/${xcode_conf}/MapleBarWidget.appex"
+  if [[ ! -f "$appex/Contents/MacOS/MapleBarWidget" ]]; then
+    echo "ERROR: Missing Xcode-built MapleBarWidget.appex at ${appex}" >&2
     exit 1
   fi
   echo "$appex"
@@ -586,23 +586,23 @@ build_widget_extension() {
 install_widget_extension() {
   local src_appex
   src_appex="$(build_widget_extension)"
-  local widget_app="$APP/Contents/PlugIns/CodexBarWidget.appex"
+  local widget_app="$APP/Contents/PlugIns/MapleBarWidget.appex"
   rm -rf "$widget_app"
   mkdir -p "$APP/Contents/PlugIns"
   cp -R "$src_appex" "$widget_app"
-  verify_binary_arches "$widget_app/Contents/MacOS/CodexBarWidget" "${ARCH_LIST[@]}"
+  verify_binary_arches "$widget_app/Contents/MacOS/MapleBarWidget" "${ARCH_LIST[@]}"
 }
 
 install_binary "CodexBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"
 strip_release_binary "$APP/Contents/MacOS/$APP_EXECUTABLE"
-# Ship CodexBarCLI alongside the app for easy symlinking.
-install_binary "CodexBarCLI" "$APP/Contents/Helpers/CodexBarCLI"
-strip_release_binary "$APP/Contents/Helpers/CodexBarCLI"
+# Ship the MapleBar CLI alongside the app for easy symlinking.
+install_binary "CodexBarCLI" "$APP/Contents/Helpers/MapleBarCLI"
+strip_release_binary "$APP/Contents/Helpers/MapleBarCLI"
 # Watchdog helper: ensures `claude` probes die when CodexBar crashes/gets killed.
-install_binary "CodexBarClaudeWatchdog" "$APP/Contents/Helpers/CodexBarClaudeWatchdog"
-strip_release_binary "$APP/Contents/Helpers/CodexBarClaudeWatchdog"
+install_binary "CodexBarClaudeWatchdog" "$APP/Contents/Helpers/MapleBarClaudeWatchdog"
+strip_release_binary "$APP/Contents/Helpers/MapleBarClaudeWatchdog"
 install_widget_extension
-strip_release_binary "$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget"
+strip_release_binary "$APP/Contents/PlugIns/MapleBarWidget.appex/Contents/MacOS/MapleBarWidget"
 
 swiftpm_bin_path "${ARCH_LIST[0]}" PREFERRED_BUILD_DIR
 
@@ -678,24 +678,24 @@ xattr -cr "$APP"
 find "$APP" -name '._*' -delete
 
 # Sign helper binaries if present
-if [[ -f "${APP}/Contents/Helpers/CodexBarCLI" ]]; then
-  codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBarCLI"
+if [[ -f "${APP}/Contents/Helpers/MapleBarCLI" ]]; then
+  codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/MapleBarCLI"
 fi
 if [[ -d "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle" ]]; then
   codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBar_CodexBarCore.bundle"
 fi
-if [[ -f "${APP}/Contents/Helpers/CodexBarClaudeWatchdog" ]]; then
-  codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/CodexBarClaudeWatchdog"
+if [[ -f "${APP}/Contents/Helpers/MapleBarClaudeWatchdog" ]]; then
+  codesign "${CODESIGN_ARGS[@]}" "${APP}/Contents/Helpers/MapleBarClaudeWatchdog"
 fi
 
 # Sign widget extension if present
-if [[ -d "${APP}/Contents/PlugIns/CodexBarWidget.appex" ]]; then
+if [[ -d "${APP}/Contents/PlugIns/MapleBarWidget.appex" ]]; then
   codesign "${CODESIGN_ARGS[@]}" \
     --entitlements "$WIDGET_ENTITLEMENTS" \
-    "$APP/Contents/PlugIns/CodexBarWidget.appex/Contents/MacOS/CodexBarWidget"
+    "$APP/Contents/PlugIns/MapleBarWidget.appex/Contents/MacOS/MapleBarWidget"
   codesign "${CODESIGN_ARGS[@]}" \
     --entitlements "$WIDGET_ENTITLEMENTS" \
-    "$APP/Contents/PlugIns/CodexBarWidget.appex"
+    "$APP/Contents/PlugIns/MapleBarWidget.appex"
 fi
 
 # Embed the Developer ID provisioning profile (authorizes the iCloud entitlements;

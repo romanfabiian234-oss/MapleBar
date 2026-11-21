@@ -5,6 +5,7 @@ import Glibc
 #elseif canImport(Musl)
 import Musl
 #endif
+import CodexBarCore
 import Foundation
 
 final class CLIStderrBuffer: @unchecked Sendable {
@@ -33,47 +34,56 @@ extension CodexBarCLI {
     }
 
     static func printVersion() -> Never {
+        let name = MapleBarIdentity.storageName
         if let version = currentVersion() {
-            print("CodexBar \(version)")
+            print("\(name) \(version)")
         } else {
-            print("CodexBar")
+            print(name)
         }
         Self.platformExit(0)
     }
 
     static func printHelp(for command: String?) -> Never {
         let version = self.currentVersion() ?? "unknown"
-        switch command {
+        let help = switch command {
         case "cards":
-            print(Self.cardsHelp(version: version))
+            Self.cardsHelp(version: version)
         case "usage":
-            print(Self.usageHelp(version: version))
+            Self.usageHelp(version: version)
         case "codex-accounts":
-            print(Self.codexAccountsHelp(version: version))
+            Self.codexAccountsHelp(version: version)
         case "cost":
-            print(Self.costHelp(version: version))
+            Self.costHelp(version: version)
         case "sessions", "focus":
-            print(Self.sessionsHelp(version: version))
+            Self.sessionsHelp(version: version)
         case "dashboard":
-            print(Self.dashboardHelp(version: version))
+            Self.dashboardHelp(version: version)
         case "serve":
-            print(Self.serveHelp(version: version))
+            Self.serveHelp(version: version)
         case "config", "validate", "dump":
-            print(Self.configHelp(version: version))
+            Self.configHelp(version: version)
         case "hooks":
-            print(Self.hooksHelp(version: version))
+            Self.hooksHelp(version: version)
         case "cache", "clear":
-            print(Self.cacheHelp(version: version))
+            Self.cacheHelp(version: version)
         case "cookie", "refresh":
-            print(Self.cookieHelp(version: version))
+            Self.cookieHelp(version: version)
         case "diagnose":
-            print(Self.diagnoseHelp(version: version))
+            Self.diagnoseHelp(version: version)
         case "guard":
-            print(Self.guardHelp(version: version))
+            Self.guardHelp(version: version)
         case "plugins":
-            print(Self.pluginsHelp(version: version))
+            Self.pluginsHelp(version: version)
         default:
-            print(Self.rootHelp(version: version))
+            Self.rootHelp(version: version)
+        }
+        if MapleBarIdentity.isMapleBar {
+            print(help
+                .replacingOccurrences(of: "CodexBar", with: MapleBarIdentity.displayName)
+                .replacingOccurrences(of: "  codexbar ", with: "  maplebar ")
+                .replacingOccurrences(of: "  codexbar\n", with: "  maplebar\n"))
+        } else {
+            print(help)
         }
         Self.platformExit(0)
     }
