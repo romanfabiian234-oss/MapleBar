@@ -18,11 +18,7 @@ import FoundationNetworking
 @main
 enum CodexBarCLI {
     static func main() async {
-        if MapleBarIdentity.isMapleBar {
-            setenv("MAPLEBAR_APP_CONTEXT", "1", 1)
-            setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)
-            KeychainAccessGate.forceDisabledForProcess(reason: "MapleBar preview: isolated Keychain")
-        }
+        self.configureMapleBarPreview()
         if CodexBarCoreResourceSmoke.isRequested() {
             #if canImport(Darwin)
             Darwin.exit(CodexBarCoreResourceSmoke.run())
@@ -104,6 +100,13 @@ enum CodexBarCLI {
                 output: errorOutputPreferences,
                 kind: .runtime)
         }
+    }
+
+    private static func configureMapleBarPreview() {
+        guard MapleBarIdentity.isMapleBar else { return }
+        setenv("MAPLEBAR_APP_CONTEXT", "1", 1)
+        setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)
+        KeychainAccessGate.forceDisabledForProcess(reason: "MapleBar preview: isolated Keychain")
     }
 
     private static func runUsageDisplay(path: [String], values: ParsedValues) async {
