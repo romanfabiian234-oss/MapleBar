@@ -91,7 +91,7 @@ ln -s "$CLI_BIN" "$CLI_SYMLINK"
 SMOKE_HOME="$SMOKE_DIR/home"
 mkdir -p "$SMOKE_HOME/.config/maplebar" "$SMOKE_DIR/tmp"
 cat > "$SMOKE_HOME/.config/maplebar/config.json" <<'JSON'
-{"providers":[{"id":"codex","enabled":false},{"id":"claude","enabled":false}]}
+{"version":1,"providers":[{"id":"codex","enabled":false},{"id":"claude","enabled":false}]}
 JSON
 mkdir -p "$SMOKE_HOME/.config/codexbar"
 printf '%s\n' 'upstream sentinel; loading this file must fail' > "$SMOKE_HOME/.config/codexbar/config.json"

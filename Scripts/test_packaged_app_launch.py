@@ -44,7 +44,9 @@ class PackagedAppLaunchTests(unittest.TestCase):
                     assert config == home / '.config/codexbar/config.json'
                     assert config.read_text().startswith('upstream sentinel')
                     config = home / '.config/maplebar/config.json'
-                providers = json.loads(config.read_text())['providers']
+                config_data = json.loads(config.read_text())
+                assert config_data['version'] == 1
+                providers = config_data['providers']
                 assert providers and all(p.get('enabled') is False for p in providers)
                 assert Path(os.environ['XDG_CONFIG_HOME']).is_relative_to(home)
                 assert Path(os.environ['TMPDIR']).is_relative_to(home.parent)
