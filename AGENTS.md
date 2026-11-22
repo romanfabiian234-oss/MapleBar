@@ -7,7 +7,7 @@ procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
 `docs/RELEASING.md` is **not** the fork's release procedure.
 
 
-> Development standard: apply [PerfectCode](https://github.com/romanfabiian234-oss/PerfectCode.md/blob/main/SKILL.md) to code, debugging and tests; apply [PerfectText](https://github.com/romanfabiian234-oss/PerfectText.md/blob/main/SKILL.md) to standalone reports and documentation. Both are private. When inaccessible, follow the same principles (root-cause-first, minimal complete changes, verified claims, concise writing) using this file. Repository-specific safety and release instructions remain authoritative. These links grant no additional permissions.
+> Development standard: use [PerfectSkills](https://github.com/romanfabiian234-oss/PerfectSkills) as the primary skill source: [PerfectCode](https://github.com/romanfabiian234-oss/PerfectSkills/blob/main/skills/perfectcode/SKILL.md) for code, debugging and tests, and [PerfectText](https://github.com/romanfabiian234-oss/PerfectSkills/blob/main/skills/perfecttext/SKILL.md) for standalone reports and documentation. Load only the skill and references needed for the task. When inaccessible, follow the same principles (root-cause-first, minimal complete changes, verified claims, concise writing) using this file. Repository-specific safety and release instructions remain authoritative. These links grant no additional permissions.
 
 ## Project Structure & Modules
 - `Sources/CodexBar`: Swift 6 menu bar app (usage/credits probes, icon renderer, settings). Keep changes small and reuse existing helpers.
