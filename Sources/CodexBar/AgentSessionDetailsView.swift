@@ -204,7 +204,7 @@ private struct AgentSessionDetailsView: View {
             Label(self.model.session.pid == nil ? "Общие процессы агента" : "Процессы сессии", systemImage: "cpu")
                 .fontWeight(.semibold)
             if self.model.session.pid == nil {
-                Text("Отдельный PID сессии неизвестен. Эти процессы обслуживают приложение и другие сессии.")
+                Text(L("No dedicated session PID is known. These processes serve the application and other sessions."))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if self.model.processes.isEmpty {

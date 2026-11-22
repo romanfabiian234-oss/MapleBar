@@ -2856,3 +2856,4 @@
 "Mac Status" = "Mac Status";
 "CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable.";
 "Process CPU is per core. RAM is resident memory. A process may serve several sessions." = "Process CPU is per core. RAM is resident memory. A process may serve several sessions.";
+"No dedicated session PID is known. These processes serve the application and other sessions." = "No dedicated session PID is known. These processes serve the application and other sessions.";
