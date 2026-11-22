@@ -43,11 +43,13 @@ final class AgentMonitorModel {
         usageRevision: @escaping @MainActor () -> AgentMonitorUsageRevision?)
     {
         self.sessions = sessions
-        let home = usageRevision()?.configuration.codexHomePath ??
-            ProcessInfo.processInfo.environment["CODEX_HOME"] ?? NSHomeDirectory() + "/.codex"
         self.history = AgentSessionHistoryModel { cursor, query in
             guard await sessions.sessionHistoryEnabled else {
                 return AgentSessionHistoryPage(error: "Отображение сессий отключено в настройках")
+            }
+            let home = await MainActor.run {
+                usageRevision()?.configuration.codexHomePath ??
+                    ProcessInfo.processInfo.environment["CODEX_HOME"] ?? NSHomeDirectory() + "/.codex"
             }
             return await Task.detached(priority: .utility) {
                 CodexSessionCatalog(codexHomeDirectory: URL(fileURLWithPath: home))
@@ -126,7 +128,12 @@ final class AgentMonitorModel {
             }
         }
         if let previous = self.lastUsageRevision, previous != current {
-            self.activity.scheduleCachedUsageReload(clearStale: previous.configuration != current?.configuration)
+            let configurationChanged = previous.configuration != current?.configuration
+            self.activity.scheduleCachedUsageReload(clearStale: configurationChanged)
+            if configurationChanged {
+                self.history.clear()
+                if self.sessions.sessionHistoryEnabled { self.history.load(reset: true) }
+            }
         }
         self.lastUsageRevision = current
     }
@@ -291,7 +298,7 @@ final class AgentMonitorModel {
     }
 }
 
-private struct AgentFileTreeNode: Identifiable {
+struct AgentFileTreeNode: Identifiable {
     let id: String
     let name: String
     let change: GitChangedFile?
@@ -299,21 +306,23 @@ private struct AgentFileTreeNode: Identifiable {
     let fileCount: Int
 
     static func build(_ files: [GitChangedFile], under prefix: String = "") -> [Self] {
-        let groups = Dictionary(grouping: files) { file in
-            String(file.path.dropFirst(prefix.count)).split(separator: "/").first.map(String.init) ?? file.path
+        let groups = Dictionary(grouping: files.filter { $0.path.hasPrefix(prefix) && $0.path != prefix }) { file in
+            String(file.path.dropFirst(prefix.count)).split(separator: "/").first.map(String.init) ?? ""
         }
-        return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.compactMap { name in
-            guard let items = groups[name] else { return nil }
+        return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { name -> [Self] in
+            guard !name.isEmpty, let items = groups[name] else { return [] }
             let path = prefix + name
-            if items.count == 1, items[0].path == path || items[0].path == path + "/" {
-                return Self(id: path, name: name, change: items[0], children: nil, fileCount: 1)
+            let leaves = items.filter { $0.path == path || $0.path == path + "/" }.map {
+                Self(id: $0.path, name: name, change: $0, children: nil, fileCount: 1)
             }
-            return Self(
-                id: path,
+            let descendants = items.filter { $0.path.hasPrefix(path + "/") && $0.path != path + "/" }
+            guard !descendants.isEmpty else { return leaves }
+            return leaves + [Self(
+                id: path + "/",
                 name: name,
                 change: nil,
-                children: Self.build(items, under: path + "/"),
-                fileCount: items.count)
+                children: Self.build(descendants, under: path + "/"),
+                fileCount: descendants.count)]
         }
     }
 }

@@ -468,7 +468,16 @@ public struct LocalAgentSessionScanner: Sendable {
             else { continue }
             session.lastActivityAt = rollout.activityAt.map { min($0, context.now) } ?? rollout.modifiedAt
             if let state = rollout.state {
-                session.state = state == .active && !context.codexAppServerPresent ? .idle : state
+                if state == .active {
+                    session.state = context.codexAppServerPresent
+                        ? self.config.state(
+                            lastActivityAt: session.lastActivityAt,
+                            now: context.now,
+                            hasLiveProcess: false)
+                        : .idle
+                } else {
+                    session.state = state
+                }
             } else if context.includeHistory,
                       context.now.timeIntervalSince(rollout.modifiedAt) > self.config.fileOnlyWindow
             {

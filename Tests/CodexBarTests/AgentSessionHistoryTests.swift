@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SQLite3
 import SwiftUI
 import Testing
@@ -7,6 +8,42 @@ import Testing
 @testable import CodexBarCore
 
 struct AgentSessionHistoryTests {
+    @Test
+    func `cached active orphan expires despite another app server and can resume from a new event`() async throws {
+        let root = try Self.root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let now = Date(timeIntervalSince1970: 1_795_311_000)
+        let directory = root.appendingPathComponent("sessions/2026/11/22")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("rollout-orphan.jsonl")
+        try Self.journal(id: "orphan", event: "task_started")
+            .write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        let scanner = LocalAgentSessionScanner(
+            processOutputProvider: { _ in
+                "42 1 Sat Nov 21 17:00:00 2026 /Applications/ChatGPT.app/Contents/Resources/codex app-server"
+            },
+            cwdProvider: { _, _ in [:] },
+            appServerTrustValidator: { _ in true })
+        let environment = ["CODEX_HOME": root.path, "HOME": root.path]
+        #expect(await scanner.scan(now: now, environment: environment).first?.state == .active)
+        #expect(await scanner.scan(now: now.addingTimeInterval(121), environment: environment).first?.state == .idle)
+        let later = now.addingTimeInterval(1801)
+        #expect(await scanner.scan(now: later, environment: environment).first?.state != .active)
+        let resumed = Self.event("task_started").replacingOccurrences(
+            of: "2026-11-22T01:30:00Z", with: ISO8601DateFormatter().string(from: later))
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(resumed.utf8))
+        try FileManager.default.setAttributes([.modificationDate: later], ofItemAtPath: file.path)
+        #expect(await scanner.scan(now: later, environment: environment).first?.state == .active)
+        let completed = resumed.replacingOccurrences(of: "task_started", with: "task_complete")
+        try handle.write(contentsOf: Data(completed.utf8))
+        try FileManager.default.setAttributes([.modificationDate: later], ofItemAtPath: file.path)
+        #expect(await scanner.scan(now: later, environment: environment).first?.state == .completed)
+    }
+
     @Test
     func `UTC rollover preserves two distinct threads sharing a project and app server`() async throws {
         let root = try Self.root()
@@ -178,6 +215,64 @@ struct AgentSessionHistoryTests {
 
 @MainActor
 struct AgentSessionHistoryModelTests {
+    @MainActor @Observable
+    final class Source {
+        var home: String
+        init(home: String) { self.home = home }
+    }
+
+    @Test
+    func `profile change resets history pagination and reopening uses the current source`() async throws {
+        let root = try AgentSessionHistoryTests.root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let second = root.appendingPathComponent("second")
+        try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+        try AgentSessionHistoryTests.database(
+            at: root.appendingPathComponent("state_5.sqlite"),
+            rows: (0..<45).map { ("old-\($0)", "/missing/\($0)", "Old \($0)", 100) })
+        try AgentSessionHistoryTests.database(
+            at: second.appendingPathComponent("state_5.sqlite"),
+            rows: [("new", "/missing/new", "New", 50)])
+        let source = Source(home: root.path)
+        let settings = testSettingsStore(suiteName: "history-switch", userDefaults: InMemoryUserDefaults())
+        settings.agentSessionsEnabled = true
+        let sessions = AgentSessionsStore(
+            settings: settings,
+            localScan: { _, _ in .init() },
+            remoteHostDiscovery: { [] },
+            remoteFetch: { _ in [] })
+        let model = AgentMonitorModel(sessions: sessions, cachedUsageLoader: { nil }, usageRevision: {
+            AgentMonitorUsageRevision(
+                configuration: .init(
+                    codexHomePath: source.home, scopeSignature: source.home, historyDays: 30, hidePersonalInfo: false),
+                tokenPublicationRevision: 0)
+        })
+        model.start()
+        defer { model.stop() }
+        try await self.waitForHistory { !model.history.isLoading && model.history.sessions.count == 40 }
+        #expect(model.history.hasMore)
+        source.home = second.path
+        try await self.waitForHistory { !model.history.isLoading && model.history.sessions.map(\.id) == ["new"] }
+        #expect(!model.history.hasMore)
+        model.history.search = "Old"
+        model.history.load(reset: true)
+        try await self.waitForHistory { !model.history.isLoading }
+        #expect(model.history.sessions.isEmpty)
+        model.stop()
+        source.home = root.path
+        model.start()
+        try await self.waitForHistory { !model.history.isLoading && model.history.sessions.count == 40 }
+        #expect(model.history.sessions.allSatisfy { $0.id.hasPrefix("old-") })
+    }
+
+    private func waitForHistory(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(condition())
+    }
+
     @Test
     func `duration and activity remain distinct and unknown start stays unknown`() {
         var session = Self.session(id: "one")
