@@ -68,8 +68,8 @@ public enum MacResourceReader {
         }
         var pageSize: vm_size_t = 0
         if vmStatus == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS {
-            let pages = UInt64(vm.active_count) + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
-            used = min(ProcessInfo.processInfo.physicalMemory, pages * UInt64(pageSize))
+            used = self.usedMemoryBytes(
+                vm: vm, pageSize: UInt64(pageSize), totalMemory: ProcessInfo.processInfo.physicalMemory)
         }
         var length = MemoryLayout<Int32>.size
         if sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nil, 0) != 0 { pressure = 0 }
@@ -88,6 +88,19 @@ public enum MacResourceReader {
             thermalState: thermal,
             sampledAt: Date())
     }
+
+    #if canImport(Darwin)
+    /// Anonymous pageable memory includes inactive app pages; reclaimable purgeable pages are excluded.
+    /// Wired and physically occupied compressor pages are counted separately, without adding file cache.
+    static func usedMemoryBytes(vm: vm_statistics64, pageSize: UInt64, totalMemory: UInt64) -> UInt64? {
+        guard pageSize > 0, totalMemory > 0 else { return nil }
+        let anonymous = UInt64(vm.internal_page_count)
+        let appPages = anonymous - min(anonymous, UInt64(vm.purgeable_count))
+        let pages = appPages + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
+        let (bytes, overflow) = pages.multipliedReportingOverflow(by: pageSize)
+        return overflow ? nil : min(totalMemory, bytes)
+    }
+    #endif
 
     /// Only the selected agent's process tree. No arguments, environments or unrelated process contents.
     public static func processes(rootPID: Int32) -> [AgentProcessResource] {

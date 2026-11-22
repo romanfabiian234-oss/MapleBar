@@ -70,7 +70,7 @@ struct MacSystemMonitorView: View {
         .padding(.horizontal, 18).padding(.vertical, 12)
         .frame(width: self.width, height: 200, alignment: .topLeading)
         .help(
-            L("CPU covers all cores. RAM includes active, wired and compressed memory. " +
+            L("CPU covers all cores. RAM includes application, wired and compressed memory. " +
                 "Heat is the macOS thermal state. Celsius is unavailable."))
     }
 

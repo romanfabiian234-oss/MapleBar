@@ -2859,7 +2859,7 @@
 
 /* MapleBar resource monitoring */
 "Mac Status" = "Stato del Mac";
-"CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "La CPU include tutti i core. La RAM comprende memoria attiva, cablata e compressa. Il calore indica lo stato termico di macOS. La temperatura in gradi Celsius non è disponibile.";
+"CPU covers all cores. RAM includes application, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "La CPU include tutti i core. La RAM comprende memoria delle applicazioni, cablata e compressa. Il calore indica lo stato termico di macOS. La temperatura in gradi Celsius non è disponibile.";
 "Process CPU is per core. RAM is resident memory. A process may serve several sessions." = "La CPU dei processi è riferita a un singolo core. La RAM è la memoria residente. Un processo può servire più sessioni.";
 "No dedicated session PID is known. These processes serve the application and other sessions." = "Il PID dedicato della sessione è sconosciuto. Questi processi servono l'applicazione e altre sessioni.";
 
