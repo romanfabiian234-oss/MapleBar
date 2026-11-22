@@ -49,6 +49,7 @@ final class AgentSessionsStore {
         let hasRemoteImmediateTask: Bool
     }
 
+    let gitRepositories: AgentSessionGitRepositories
     private let settings: SettingsStore
     private let localScan: LocalScan
     private let remoteHostDiscovery: RemoteHostDiscovery
@@ -114,6 +115,7 @@ final class AgentSessionsStore {
         periodicSleep: @escaping PeriodicSleep = { duration in try await Task.sleep(for: duration) })
     {
         self.settings = settings
+        self.gitRepositories = AgentSessionGitRepositories(defaults: settings.userDefaults)
         self.localScan = localScan
         self.remoteHostDiscovery = remoteHostDiscovery
         self.remoteFetch = remoteFetch

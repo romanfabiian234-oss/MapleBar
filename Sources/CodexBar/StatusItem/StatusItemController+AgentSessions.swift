@@ -133,7 +133,18 @@ extension StatusItemController {
             self?.currentAgentSession(id: session.id, remoteHost: remoteHost)
         }
         let details = AgentSessionDetailsMenu(model: AgentSessionDetailsModel(
-            session: session, isRemote: remoteHost != nil, latestSession: currentSession, loader: { [weak self] in
+            session: session,
+            isRemote: remoteHost != nil,
+            latestSession: currentSession,
+            repositoryDirectory: { [weak self] in
+                self?.agentSessions.gitRepositories.directory(for: currentSession() ?? session)
+            },
+            chooseRepository: { [weak self] in
+                guard let self else { return }
+                AgentSessionRepositoryPicker.shared.choose(
+                    for: currentSession() ?? session, repositories: self.agentSessions.gitRepositories)
+            },
+            loader: { [weak self] in
                 guard let self else { return nil }
                 let configuration = CodexWorkspacesWindowController.inspectorConfiguration(
                     store: self.store, settings: self.settings)

@@ -16,6 +16,9 @@ final class AgentSessionDetailsModel {
     let activity: AgentMonitorActivityModel
     var files: [GitChangedFile] = []
     var gitMessage = "Чтение изменений…"
+    var gitRoot: String?
+    @ObservationIgnored private let repositoryDirectory: @MainActor () -> String?
+    @ObservationIgnored let chooseRepository: @MainActor () -> Void
     var processes: [AgentProcessResource] = []
     var cpuByPID: [Int32: Double] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -24,20 +27,26 @@ final class AgentSessionDetailsModel {
         session: AgentSession,
         isRemote: Bool,
         latestSession: @escaping @MainActor () -> AgentSession? = { nil },
+        repositoryDirectory: @escaping @MainActor () -> String? = { nil },
+        chooseRepository: @escaping @MainActor () -> Void = {},
         loader: @escaping AgentMonitorActivityModel.CachedUsageLoader)
     {
         self.initialSession = session
         self.latestSession = latestSession
+        self.repositoryDirectory = repositoryDirectory
+        self.chooseRepository = chooseRepository
         self.isRemote = isRemote
         self.activity = AgentMonitorActivityModel(cachedUsageLoader: loader)
     }
 
     func start() {
         guard self.task == nil, !self.isRemote else { return }
+        self.gitMessage = "Чтение изменений…"
+        self.gitRoot = nil
         self.activity.select(self.session)
         self.task = Task { [weak self] in
             guard let self else { return }
-            if let cwd = self.session.cwd {
+            if let cwd = self.repositoryDirectory() ?? self.session.cwd {
                 let cancellation = GitWorktreeCancellation()
                 do {
                     let snapshot = try await withTaskCancellationHandler {
@@ -46,11 +55,12 @@ final class AgentSessionDetailsModel {
                         }.value
                     } onCancel: { cancellation.cancel() }
                     guard !Task.isCancelled else { return }
+                    self.gitRoot = snapshot.root
                     self.files = snapshot.files
                     self.gitMessage = snapshot.isTruncated ? "Первые 300 файлов проекта" : "Изменения проекта"
                 } catch {
                     guard !Task.isCancelled else { return }
-                    self.gitMessage = "Изменения Git недоступны"
+                    self.gitMessage = AgentSessionGitRepositories.message(for: error)
                 }
             } else { self.gitMessage = "Рабочая папка неизвестна" }
             let providerName = self.session.provider.rawValue
@@ -84,6 +94,7 @@ final class AgentSessionDetailsModel {
         self.task = nil
         self.activity.clear()
         self.files = []
+        self.gitRoot = nil
         self.processes = []
         self.cpuByPID = [:]
     }
@@ -98,7 +109,12 @@ final class AgentSessionDetailsMenu: NSMenu, NSMenuDelegate {
         super.init(title: "Информация о сессии")
         self.delegate = self
         let item = NSMenuItem()
-        let view = NSHostingView(rootView: AgentSessionDetailsView(model: model))
+        let view = NSHostingView(rootView: AgentSessionDetailsView(model: model, chooseRepository: { [weak self] in
+            let parent = self?.supermenu
+            self?.cancelTracking()
+            parent?.cancelTracking()
+            DispatchQueue.main.async { model.chooseRepository() }
+        }))
         view.frame = NSRect(x: 0, y: 0, width: 360, height: 480)
         item.view = view
         self.addItem(item)
@@ -113,6 +129,7 @@ final class AgentSessionDetailsMenu: NSMenu, NSMenuDelegate {
 
 private struct AgentSessionDetailsView: View {
     let model: AgentSessionDetailsModel
+    let chooseRepository: @MainActor () -> Void
 
     var body: some View {
         ScrollView {
@@ -208,6 +225,11 @@ private struct AgentSessionDetailsView: View {
     private var changes: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(self.model.gitMessage, systemImage: "doc.text").fontWeight(.semibold)
+            if let root = self.model.gitRoot {
+                Text(root).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
+            }
+            Button("Выбрать репозиторий…", action: self.chooseRepository)
+                .buttonStyle(.link)
             if self.model.files.isEmpty, self.model.gitMessage == "Изменения проекта" {
                 Text("Изменённые файлы не обнаружены").foregroundStyle(.secondary)
             }

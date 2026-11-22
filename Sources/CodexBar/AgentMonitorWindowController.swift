@@ -56,7 +56,8 @@ final class AgentMonitorModel {
         }
         self.activity = AgentMonitorActivityModel(cachedUsageLoader: cachedUsageLoader)
         self.usageRevision = usageRevision
-        self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })?.cwd
+        self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })
+            .flatMap { sessions.gitRepositories.directory(for: $0) }
     }
 
     func start() {
@@ -67,7 +68,8 @@ final class AgentMonitorModel {
             while let self, !Task.isCancelled {
                 if self.directory == nil {
                     self.directory = self.sessions.localSessions
-                        .first(where: { $0.state == .active && $0.cwd != nil })?.cwd
+                        .first(where: { $0.state == .active && $0.cwd != nil })
+                        .flatMap { self.sessions.gitRepositories.directory(for: $0) }
                 }
                 await self.refresh()
                 do {
@@ -148,13 +150,15 @@ final class AgentMonitorModel {
     }
 
     func chooseDirectory() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Наблюдать"
-        guard panel.runModal() == .OK, let path = panel.url?.path else { return }
-        self.selectDirectory(path)
+        let session = self.activity.selectedSession
+        AgentSessionRepositoryPicker.shared.choose(
+            for: session,
+            repositories: self.sessions.gitRepositories)
+        { [weak self] root in
+            self?.selectDirectory(root)
+            self?.requestRefresh()
+            if let session { self?.activity.select(session) }
+        }
     }
 
     func selectDirectory(_ path: String) {
@@ -213,14 +217,14 @@ final class AgentMonitorModel {
                   self.observationVersion == version
             else { return }
             self.eventWatcher?.stop()
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = AgentSessionGitRepositories.message(for: error)
             self.snapshot = nil
             self.clearDiffSelection()
         }
     }
 
     func selectSession(_ session: AgentSession) {
-        if let cwd = session.cwd { self.selectDirectory(cwd) }
+        if let directory = self.sessions.gitRepositories.directory(for: session) { self.selectDirectory(directory) }
         self.clearDiffSelection()
         self.activity.select(session)
     }
