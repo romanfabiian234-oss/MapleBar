@@ -139,15 +139,17 @@ extension StatusMenuTests {
 
         let menu = NSMenu()
         controller.addActionableSections([longSection], to: menu, width: longWidth, provider: nil)
-        guard menu.items.indices.contains(1),
-              case let .action(title, .focusAgentSession) = longSection.entries[1],
-              let view = menu.items[1].view
+        let actionTitle = longSection.entries.compactMap { entry -> String? in
+            guard case let .action(title, .focusAgentSession) = entry else { return nil }
+            return title
+        }.first
+        guard let title = actionTitle,
+              let row = menu.items.first(where: { $0.representedObject as? String == "agentSession:local:session" }),
+              let view = row.view
         else {
             Issue.record("Expected a hosted Agent Session action row")
             return
         }
-        let row = menu.items[1]
-
         #expect(row.title.isEmpty)
         #expect(row.toolTip == title)
         #expect(row.representedObject as? String == "agentSession:local:session")
