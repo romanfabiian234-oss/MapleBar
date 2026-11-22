@@ -40,12 +40,23 @@ public enum AppGroupSupport {
     }
 
     static func currentGroupID(teamID: String, bundleID: String?) -> String {
+        if let mapleID = MapleBarIdentity.applicationBundleID(for: bundleID) {
+            return "\(teamID).\(mapleID)"
+        }
+        if bundleID == nil, MapleBarIdentity.isMapleBar {
+            return "\(teamID).\(MapleBarIdentity.currentApplicationBundleID ?? MapleBarIdentity.bundleID)"
+        }
         let base = "\(teamID).com.steipete.codexbar"
         return self.isDebugBundleID(bundleID) ? "\(base).debug" : base
     }
 
     public static func resolvedTeamID(bundle: Bundle = .main) -> String {
-        self.resolvedTeamID(
+        let bundle = if bundle == .main, let mapleApp = MapleBarIdentity.containingApp {
+            mapleApp
+        } else {
+            bundle
+        }
+        return self.resolvedTeamID(
             infoDictionaryOverride: bundle.infoDictionary,
             bundleURLOverride: bundle.bundleURL)
     }
@@ -111,7 +122,9 @@ public enum AppGroupSupport {
     {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
-        let directory = base.appendingPathComponent("CodexBar", isDirectory: true)
+        let directory = base.appendingPathComponent(
+            MapleBarIdentity.isMapleBar ? MapleBarIdentity.displayName : "CodexBar",
+            isDirectory: true)
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }
@@ -138,6 +151,10 @@ public enum AppGroupSupport {
         legacySnapshotURLOverride: URL? = nil)
         -> MigrationResult
     {
+        // An independent fork must never read or copy the upstream app-group data.
+        if MapleBarIdentity.matches(bundleID) || (bundleID == nil && MapleBarIdentity.isMapleBar) {
+            return MigrationResult(status: .noChangesNeeded)
+        }
         if standardDefaults.integer(forKey: self.migrationVersionKey) >= self.migrationVersion {
             return MigrationResult(status: .alreadyCompleted)
         }

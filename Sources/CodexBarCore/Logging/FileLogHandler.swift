@@ -8,8 +8,11 @@ final class FileLogSink: @unchecked Sendable {
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true)
         return base
             .appendingPathComponent("Logs", isDirectory: true)
-            .appendingPathComponent("CodexBar", isDirectory: true)
-            .appendingPathComponent("CodexBar.log")
+            .appendingPathComponent(
+                MapleBarIdentity.isMapleBar ? "MapleBar" : "CodexBar",
+                isDirectory: true)
+            .appendingPathComponent(
+                MapleBarIdentity.isMapleBar ? "MapleBar.log" : "CodexBar.log")
     }()
 
     private let queue = DispatchQueue(label: "com.steipete.codexbar.filelog", qos: .utility)

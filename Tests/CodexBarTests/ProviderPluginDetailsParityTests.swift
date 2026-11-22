@@ -497,7 +497,8 @@ struct ProviderPluginDetailsParityTests {
         #expect(script.extraRateWindows?.first?.window.usedPercent == 22.400000000000002)
         #expect(script.identity?.providerID == .zai)
         #expect(script.identity?.loginMethod == "Pro")
-        #expect(try script.details == [
+        let actualDetails = try script.details
+        let expectedDetails = try [
             Self.section("Quota details", rows: [
                 Self.row("Token quota", "9% used"),
                 Self.row("Session token quota", "25% used"),
@@ -523,7 +524,8 @@ struct ProviderPluginDetailsParityTests {
                 chart: Self.chart("Daily tokens", unit: "tokens", points: [
                     ("2026-08-02 08:00", 150), ("2026-08-02 09:00", 25),
                 ])),
-        ])
+        ]
+        #expect(actualDetails == expectedDetails)
     }
 
     @Test

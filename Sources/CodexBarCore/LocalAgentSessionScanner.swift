@@ -130,11 +130,13 @@ public struct LocalAgentSessionScanner: Sendable {
         }
     }
 
-    private typealias RolloutCandidate = (url: URL, modifiedAt: Date)
+    private typealias RolloutCandidate = (url: URL, modifiedAt: Date, session: AgentSession?)
     private struct Rollout: Sendable {
         let url: URL
         let modifiedAt: Date
         let metadata: CodexRolloutMetadata
+        let state: AgentSession.State?
+        let activityAt: Date?
     }
 
     private struct ScanContext: Sendable {
@@ -143,11 +145,13 @@ public struct LocalAgentSessionScanner: Sendable {
         let now: Date
         let codexAppServerPresent: Bool
         let includeUnmatchedCodexRollouts: Bool
+        let includeHistory: Bool
         let threadMetadata: [String: CodexThreadMetadata]
         let piFamilySessions: [AgentSession]
     }
 
     public let config: SessionScanConfig
+    private let observationCache = CodexSessionObservationCache()
     private let futureModificationDateClamp = FutureModificationDateClamp()
     private let processOutputProvider: ProcessOutputProvider?
     private let cwdProvider: CWDProvider?
@@ -249,10 +253,16 @@ public struct LocalAgentSessionScanner: Sendable {
         let includeUnmatchedCodexRollouts = includeFileOnlySessions || trustedCodexAppServerPresent
         let enrichRollouts = readRolloutMetadata && (includeUnmatchedCodexRollouts || !codexCWDs.isEmpty)
         var candidates = enrichRollouts ? self.codexRolloutCandidates(
-            now: now, codexHomeDirectory: codexHomeDirectory, directoryBudget: &directoryBudget) : []
+            now: now,
+            codexHomeDirectory: codexHomeDirectory,
+            environment: environment,
+            includeCatalog: includeFileOnlySessions,
+            directoryBudget: &directoryBudget) : []
         let rollouts = enrichRollouts ? self.codexRollouts(
             candidates: candidates,
+            now: now,
             matchingCWDs: includeUnmatchedCodexRollouts ? nil : codexCWDs,
+            enforceBudget: !includeFileOnlySessions,
             directoryBudget: &directoryBudget) : []
         let threadMetadata = rollouts.isEmpty ? [:] : Self.codexThreadMetadata(
             rollouts: rollouts,
@@ -268,13 +278,18 @@ public struct LocalAgentSessionScanner: Sendable {
                 now: now,
                 codexAppServerPresent: codexAppServerPresent,
                 includeUnmatchedCodexRollouts: includeUnmatchedCodexRollouts,
+                includeHistory: includeFileOnlySessions,
                 threadMetadata: threadMetadata,
                 piFamilySessions: piFamilySessions),
             directoryBudget: &directoryBudget)
         if includeRolloutActivity, !enrichRollouts {
             // Preserve the shared budget for process-backed Claude activity before the new file-only signal.
             candidates = self.codexRolloutCandidates(
-                now: now, codexHomeDirectory: codexHomeDirectory, directoryBudget: &directoryBudget)
+                now: now,
+                codexHomeDirectory: codexHomeDirectory,
+                environment: environment,
+                includeCatalog: includeFileOnlySessions,
+                directoryBudget: &directoryBudget)
         }
         return ScanResult(
             sessions: sessions,
@@ -421,7 +436,10 @@ public struct LocalAgentSessionScanner: Sendable {
                 provider: provider,
                 source: provider == .claude ? AgentPSOutputParser.source(for: process) :
                     (rolloutSource == .unknown ? nil : rolloutSource) ?? .cli,
-                state: self.config.state(lastActivityAt: modifiedAt, now: context.now, hasLiveProcess: true),
+                state: rollout?.state ?? self.config.state(
+                    lastActivityAt: modifiedAt,
+                    now: context.now,
+                    hasLiveProcess: true),
                 pid: process.pid,
                 cwd: cwd,
                 projectName: cwd.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0).lastPathComponent },
@@ -429,8 +447,8 @@ public struct LocalAgentSessionScanner: Sendable {
                     ? rollout?.metadata.descriptiveName(
                         threadMetadata: rollout.flatMap { context.threadMetadata[$0.metadata.sessionID] })
                     : nil,
-                startedAt: process.startedAt,
-                lastActivityAt: modifiedAt,
+                startedAt: rollout?.metadata.startedAt ?? process.startedAt,
+                lastActivityAt: rollout?.activityAt ?? modifiedAt,
                 transcriptPath: rollout?.url.path ?? transcript?.url.path,
                 host: context.host))
         }
@@ -443,10 +461,30 @@ public struct LocalAgentSessionScanner: Sendable {
                 metadata: rollout.metadata,
                 transcriptURL: rollout.url,
                 modifiedAt: rollout.modifiedAt,
+                includeHistory: context.includeHistory,
                 host: context.host,
                 config: self.config,
                 now: context.now)
             else { continue }
+            session.lastActivityAt = rollout.activityAt.map { min($0, context.now) } ?? rollout.modifiedAt
+            if let state = rollout.state {
+                if state == .active {
+                    session.state = context.codexAppServerPresent
+                        ? self.config.state(
+                            lastActivityAt: session.lastActivityAt,
+                            now: context.now,
+                            hasLiveProcess: false)
+                        : .idle
+                } else {
+                    session.state = state
+                }
+            } else if context.includeHistory,
+                      context.now.timeIntervalSince(rollout.modifiedAt) > self.config.fileOnlyWindow
+            {
+                session.state = .completed
+            } else if context.includeHistory {
+                session.state = .idle
+            }
             session.sessionName = rollout.metadata.descriptiveName(
                 threadMetadata: context.threadMetadata[rollout.metadata.sessionID])
             session.source = AgentSessionCorrelation.fileOnlyCodexSource(
@@ -459,13 +497,13 @@ public struct LocalAgentSessionScanner: Sendable {
         var seen = Set<String>()
         return sessions
             .sorted { lhs, rhs in
-                if lhs.state != rhs.state {
+                if (lhs.state == .active) != (rhs.state == .active) {
                     return lhs.state == .active
                 }
                 return (lhs.lastActivityAt ?? lhs.startedAt ?? .distantPast) >
                     (rhs.lastActivityAt ?? rhs.startedAt ?? .distantPast)
             }
-            .filter { seen.insert("\($0.host):\($0.id)").inserted }
+            .filter { seen.insert("\($0.host):\($0.provider.rawValue):\($0.id)").inserted }
     }
 
     private func processRecords(environment: [String: String]) async -> [AgentProcessRecord] {
@@ -570,18 +608,27 @@ public struct LocalAgentSessionScanner: Sendable {
     private func codexRolloutCandidates(
         now: Date,
         codexHomeDirectory: URL,
+        environment: [String: String],
+        includeCatalog: Bool,
         directoryBudget: inout DirectoryMetadataScanBudget) -> [RolloutCandidate]
     {
         let root = codexHomeDirectory.appendingPathComponent("sessions", isDirectory: true)
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let days = [now, calendar.date(byAdding: .day, value: -1, to: now)].compactMap(\.self)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy/MM/dd"
+        formatter.timeZone = calendar.timeZone
         let fileManager = FileManager.default
 
-        let candidates = days.flatMap { day -> [RolloutCandidate] in
-            let directory = root.appendingPathComponent(formatter.string(from: day), isDirectory: true)
+        let utcPaths = days.map { formatter.string(from: $0) }
+        formatter.timeZone = .current
+        let localDays = [now, Calendar.current.date(byAdding: .day, value: -1, to: now)].compactMap(\.self)
+        var seenDays = Set<String>()
+        let paths = (utcPaths + localDays.map { formatter.string(from: $0) }).filter { seenDays.insert($0).inserted }
+        var candidates = paths.flatMap { path -> [RolloutCandidate] in
+            let directory = root.appendingPathComponent(path, isDirectory: true)
             let files = directoryBudget.files(in: directory, fileManager: fileManager)
             return directoryBudget.compactMapWhileTimeRemains(files) { file in
                 guard file.lastPathComponent.hasPrefix("rollout-"), file.pathExtension == "jsonl",
@@ -591,23 +638,68 @@ public struct LocalAgentSessionScanner: Sendable {
                 return (file, self.futureModificationDateClamp.clamp(
                     url: file,
                     modifiedAt: modifiedAt,
-                    now: now))
+                    now: now), nil)
             }
         }.sorted { $0.modifiedAt > $1.modifiedAt }
+        // The catalog also finds long-running sessions created on earlier UTC dates.
+        let indexed = includeCatalog ? CodexSessionCatalog(
+            codexHomeDirectory: codexHomeDirectory, environment: environment)
+            .page(limit: self.config.maxCodexRolloutCount).sessions : []
+        for session in indexed {
+            guard let path = session.transcriptPath else { continue }
+            if let index = candidates.firstIndex(where: { $0.url.path == path }) {
+                candidates[index].session = session
+                candidates[index].modifiedAt = max(
+                    candidates[index].modifiedAt, min(session.lastActivityAt ?? .distantPast, now))
+                continue
+            }
+            guard let attributes = try? fileManager.attributesOfItem(atPath: path),
+                  let modifiedAt = attributes[.modificationDate] as? Date else { continue }
+            let url = URL(fileURLWithPath: path)
+            candidates.append((url, self.futureModificationDateClamp.clamp(
+                url: url,
+                modifiedAt: max(modifiedAt, min(session.lastActivityAt ?? .distantPast, now)),
+                now: now), session))
+        }
+        candidates.sort { $0.modifiedAt > $1.modifiedAt }
         return Array(candidates.prefix(max(0, self.config.maxCodexRolloutCount)))
     }
 
     private func codexRollouts(
         candidates: [RolloutCandidate],
+        now: Date,
         matchingCWDs: [String]?,
+        enforceBudget: Bool,
         directoryBudget: inout DirectoryMetadataScanBudget) -> [Rollout]
     {
         var remainingCWDs = matchingCWDs ?? []
         var rollouts: [Rollout] = []
         for candidate in candidates {
-            guard directoryBudget.hasTimeRemaining() else { break }
-            guard let metadata = self.rolloutMetadataReader(candidate.url) else { continue }
-            rollouts.append(Rollout(url: candidate.url, modifiedAt: candidate.modifiedAt, metadata: metadata))
+            if enforceBudget, !directoryBudget.hasTimeRemaining() { break }
+            guard let observation = self.observationCache.read(
+                url: candidate.url,
+                notBefore: candidate.session?.startedAt,
+                inspectActivity: now.timeIntervalSince(candidate.modifiedAt) < self.config.fileOnlyWindow,
+                metadataReader: self.rolloutMetadataReader) else { continue }
+            let original = observation.metadata
+            let filenameID = String(candidate.url.deletingPathExtension().lastPathComponent.suffix(36))
+            let sessionID = candidate.session?
+                .id ?? (UUID(uuidString: filenameID) != nil ? filenameID : original.sessionID)
+            // Forked journals may begin with the parent's session_meta. Never merge their identities.
+            let metadata = CodexRolloutMetadata(
+                sessionID: sessionID,
+                cwd: candidate.session?.cwd ?? original.cwd,
+                originator: candidate.session?.source.rawValue ?? original.originator,
+                source: candidate.session?.source.rawValue ?? original.source,
+                agentPath: original.agentPath,
+                isGuardian: original.isGuardian,
+                startedAt: candidate.session?.startedAt ?? (sessionID == original.sessionID ? original.startedAt : nil))
+            rollouts.append(Rollout(
+                url: candidate.url,
+                modifiedAt: candidate.modifiedAt,
+                metadata: metadata,
+                state: observation.state,
+                activityAt: observation.activityAt))
             if let index = remainingCWDs.firstIndex(where: {
                 AgentSessionCorrelation.codexWorkingDirectoriesMatch(metadata.cwd, $0)
             }) {

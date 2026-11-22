@@ -79,6 +79,15 @@ test("updater records all rendered inputs and updates the three image references
   assert(f.read("README.md").includes('<img src="unrelated.png" alt="Keep this">'));
 });
 
+test("upstream website card does not add branding to a fork README", (t) => {
+  const f = fixture(t);
+  f.write("README.md", "# MauseBot Bar\\n\\nIndependent fork.");
+  f.update();
+  checkSocialCard(f.root);
+  assert.equal(f.read("README.md"), "# MauseBot Bar\\n\\nIndependent fork.");
+  assert(f.read("docs/index.html").includes('property="og:image"'));
+});
+
 for (const [name, relativePath, mutate] of [
   ["provider-count source", "docs/social.html", (text) => text.replace("80 providers", "81 providers")],
   ["CSS mask asset", "docs/logos/provider.svg", (text) => text.replace("</svg>", "<path/></svg>")],

@@ -23,6 +23,9 @@ extension CodexBarCLI {
         do {
             #if os(macOS)
             let domain = values.options["defaultsDomain"]?.last ?? PreferencesDocument.defaultsDomain
+            if MapleBarIdentity.isMapleBar, domain != PreferencesDocument.defaultsDomain {
+                throw PreferencesDocument.Error.invalid("Select this MapleBar installation's preferences domain.")
+            }
             guard let defaults = UserDefaults(suiteName: domain) else {
                 throw PreferencesDocument.Error.invalid("Cannot open preferences domain")
             }

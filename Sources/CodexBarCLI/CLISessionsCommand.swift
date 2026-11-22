@@ -25,9 +25,14 @@ extension CodexBarCLI {
     }
 
     static func sessionsForJSON(_ sessions: [AgentSession], includePiFamily: Bool) -> [AgentSession] {
-        guard !includePiFamily else { return sessions }
         // Provider-specific by design: the legacy sessions JSON contract includes only native Codex/Claude scans.
-        return sessions.filter { $0.provider == .codex || $0.provider == .claude }
+        let filtered = includePiFamily ? sessions : sessions.filter { $0.provider == .codex || $0.provider == .claude }
+        // Both established wire versions have a closed active/idle state enum in older clients.
+        return filtered.map { session in
+            var legacy = session
+            if legacy.state == .completed { legacy.state = .idle }
+            return legacy
+        }
     }
 
     static func runSessionsFocus(_ values: ParsedValues) async {
@@ -62,7 +67,7 @@ extension CodexBarCLI {
         guard !sessions.isEmpty else { return "No agent sessions found." }
         let rows = sessions.map { session in
             [
-                session.state == .active ? "active" : "idle",
+                session.state.rawValue,
                 session.provider.rawValue,
                 session.dialect?.rawValue ?? "—",
                 session.source.rawValue,

@@ -25,7 +25,9 @@ struct AdvancedPane: View {
                     }
                     .disabled(self.isInstallingCLI)
                 } label: {
-                    SettingsRowLabel(L("install_cli"), subtitle: L("install_cli_subtitle"))
+                    SettingsRowLabel(
+                        L("install_cli"),
+                        subtitle: MapleBarIdentity.isMapleBar ? "maplebar" : L("install_cli_subtitle"))
                 }
             } header: {
                 Text(L("section_command_line"))
@@ -34,8 +36,14 @@ struct AdvancedPane: View {
                     SettingsSectionFooter {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(status)
-                            Link(L("CodexBar Help"), destination: URL(
-                                string: "https://github.com/steipete/CodexBar/blob/main/docs/cli.md#install")!)
+                            if MapleBarIdentity.isMapleBar {
+                                Link(destination: URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar")!) {
+                                    Text(verbatim: "MapleBar Help")
+                                }
+                            } else {
+                                Link(L("CodexBar Help"), destination: URL(
+                                    string: "https://github.com/steipete/CodexBar/blob/main/docs/cli.md#install")!)
+                            }
                         }
                     }
                 }
@@ -87,7 +95,8 @@ extension AdvancedPane {
         self.isInstallingCLI = true
         defer { self.isInstallingCLI = false }
 
-        let helperURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CodexBarCLI")
+        let helperURL = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Helpers/\(MapleBarIdentity.cliExecutableName)")
         let fm = FileManager.default
         guard fm.fileExists(atPath: helperURL.path) else {
             self.cliStatus = L("cli_not_found")
@@ -95,8 +104,8 @@ extension AdvancedPane {
         }
 
         let destinations = [
-            "/usr/local/bin/codexbar",
-            "/opt/homebrew/bin/codexbar",
+            "/usr/local/bin/\(MapleBarIdentity.commandName)",
+            "/opt/homebrew/bin/\(MapleBarIdentity.commandName)",
         ]
 
         var installed: [String] = []

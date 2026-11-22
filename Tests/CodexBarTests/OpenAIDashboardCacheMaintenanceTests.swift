@@ -49,12 +49,35 @@ struct OpenAIDashboardCacheMaintenanceTests {
 
     @Test
     func `cold child process sweeps a real isolated WebKit store`() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: home) }
-        let executable = TestBuildProducts.executableURL(named: "CodexBar")
+        let fileManager = FileManager.default
+        let fixture = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fileManager.removeItem(at: fixture) }
+        let home = fixture.appendingPathComponent("home")
+        let product = TestBuildProducts.executableURL(named: "CodexBar")
+        let bundleID = "local.maplebar.webkit-test.\(UUID().uuidString)"
+        let contents = fixture.appendingPathComponent("WebKitProbe.app/Contents")
+        let binaries = contents.appendingPathComponent("MacOS")
+        let executable = binaries.appendingPathComponent(product.lastPathComponent)
+        try fileManager.createDirectory(at: binaries, withIntermediateDirectories: true)
+        try fileManager.copyItem(at: product, to: executable)
+        let sparkle = product.deletingLastPathComponent().appendingPathComponent("Sparkle.framework")
+        if fileManager.fileExists(atPath: sparkle.path) {
+            try fileManager.createSymbolicLink(
+                at: binaries.appendingPathComponent(sparkle.lastPathComponent), withDestinationURL: sparkle)
+        }
+        // Each cold launch needs its own preferences domain even when cfprefsd is denied.
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: [
+                "CFBundleIdentifier": bundleID,
+                "CFBundleExecutable": executable.lastPathComponent,
+                "CFBundlePackageType": "APPL",
+            ],
+            format: .xml,
+            options: 0)
+        try plist.write(to: contents.appendingPathComponent("Info.plist"))
         let directory = home.appendingPathComponent(
-            "Library/WebKit/CodexBar/WebsiteDataStore/11111111-1111-4111-8111-111111111111")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            "Library/WebKit/\(bundleID)/WebsiteDataStore/11111111-1111-4111-8111-111111111111")
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let output = Pipe()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")

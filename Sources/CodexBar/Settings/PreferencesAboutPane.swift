@@ -1,4 +1,5 @@
 import AppKit
+import CodexBarCore
 import SwiftUI
 
 @MainActor
@@ -47,10 +48,7 @@ struct AboutPane: View {
                 AboutLinkRow(
                     icon: "chevron.left.slash.chevron.right",
                     title: L("link_github"),
-                    url: "https://github.com/steipete/CodexBar")
-                AboutLinkRow(icon: "globe", title: L("link_website"), url: "https://codexbar.app")
-                AboutLinkRow(icon: "bird", title: L("link_twitter"), url: "https://twitter.com/steipete")
-                AboutLinkRow(icon: "envelope", title: L("link_email"), url: "mailto:peter@steipete.me")
+                    url: "https://github.com/romanfabiian234-oss/mausebot-bar")
                 Button {
                     self.selection.showAcknowledgements()
                 } label: {
@@ -159,7 +157,7 @@ struct AboutPane: View {
             }
 
             VStack(spacing: 2) {
-                Text("CodexBar")
+                Text(verbatim: "MapleBar")
                     .font(.title3).bold()
                 Text(String(format: L("version_format"), AppVersion.displayString))
                     .foregroundStyle(.secondary)
@@ -168,7 +166,7 @@ struct AboutPane: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Text(L("about_tagline"))
+                Text(verbatim: "AI agent activity and usage monitor")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -190,7 +188,7 @@ struct AboutPane: View {
     }
 
     private func openProjectHome() {
-        guard let url = URL(string: "https://github.com/steipete/CodexBar") else { return }
+        guard let url = URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar") else { return }
         NSWorkspace.shared.open(url)
     }
 }

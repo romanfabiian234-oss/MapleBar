@@ -50,7 +50,8 @@ package enum WidgetExtensionRecovery {
         }
         guard let identifier = bundle.bundleIdentifier,
               let team = bundle.object(forInfoDictionaryKey: "CodexBarTeamID") as? String, !team.isEmpty,
-              let url = bundle.builtInPlugInsURL?.appendingPathComponent("CodexBarWidget.appex"),
+              let url = bundle.builtInPlugInsURL?.appendingPathComponent(
+                  MapleBarIdentity.matches(identifier) ? "MapleBarWidget.appex" : "CodexBarWidget.appex"),
               let executable = Bundle(url: url)?.executableURL
         else {
             CodexBarLog.logger("widget-recovery").info("Post-update widget recovery skipped: unavailable extension")

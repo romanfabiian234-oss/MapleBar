@@ -130,6 +130,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         }
     }
 
+    let systemMonitor = MacSystemMonitor()
     let agentSessions: AgentSessionsStore
     lazy var menuCardRefreshMonitor = self.makeMenuCardRefreshMonitor()
 
@@ -912,11 +913,6 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         self.removeStatusItemPreservingPlacement(item)
     }
 
-    func isVisible(_ provider: UsageProvider) -> Bool {
-        self.store.debugForceAnimation || self.isEnabled(provider)
-            || self.fallbackProvider == provider
-    }
-
     func switchAccountSubtitle(for target: UsageProvider) -> String? {
         guard self.loginTask != nil, let provider = self.activeLoginProvider, provider == target
         else { return nil }
@@ -1040,5 +1036,12 @@ extension StatusItemController {
         }
         self.updateVisibility()
         self.updateIcons()
+    }
+}
+
+extension StatusItemController {
+    func isVisible(_ provider: UsageProvider) -> Bool {
+        self.store.debugForceAnimation || self.isEnabled(provider)
+            || self.fallbackProvider == provider
     }
 }

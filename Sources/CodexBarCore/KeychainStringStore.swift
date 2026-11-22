@@ -54,7 +54,10 @@ package struct KeychainStringStore: Sendable {
         logCategory: String,
         operations: Operations)
     {
-        self.context = KeychainPromptContext(kind: promptKind, service: "com.steipete.CodexBar", account: account)
+        self.context = KeychainPromptContext(
+            kind: promptKind,
+            service: MapleBarIdentity.isMapleBar ? MapleBarIdentity.keychainService : "com.steipete.CodexBar",
+            account: account)
         self.log = CodexBarLog.logger(logCategory)
         self.operations = operations
     }

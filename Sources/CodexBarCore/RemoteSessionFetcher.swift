@@ -166,8 +166,7 @@ public struct RemoteSessionFetcher: Sendable {
         guard let ssh = self.findExecutable("ssh", environment: environment) ??
             (["/usr/bin/ssh", "/bin/ssh"].first { FileManager.default.isExecutableFile(atPath: $0) })
         else { return }
-        let command = "codexbar sessions focus \(Self.shellQuote(sessionID)) || " +
-            "\(Self.shellQuote(Self.bundledCLIFallback)) sessions focus \(Self.shellQuote(sessionID))"
+        let command = Self.remoteFocusCommand(sessionID: sessionID)
         _ = try? await SubprocessRunner.run(
             binary: ssh,
             arguments: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=3", host, "sh", "-lc", Self.shellQuote(command)],
@@ -215,13 +214,11 @@ public struct RemoteSessionFetcher: Sendable {
     /// Tries the v2 session JSON protocol first, then the legacy v1 form, for both PATH and the
     /// bundled app CLI. Each fallback is reached only when the preceding command exits non-zero.
     package static func remoteSessionsCommand() -> String {
-        let bundledCLI = Self.shellQuote(Self.bundledCLIFallback)
-        return [
-            "codexbar sessions --json-v2",
-            "codexbar sessions --json",
-            "\(bundledCLI) sessions --json-v2",
-            "\(bundledCLI) sessions --json",
-        ].joined(separator: " || ")
+        RemoteCLICommand.fallback(arguments: ["sessions --json-v2", "sessions --json"])
+    }
+
+    package static func remoteFocusCommand(sessionID: String) -> String {
+        RemoteCLICommand.fallback(arguments: ["sessions focus \(self.shellQuote(sessionID))"])
     }
 
     /// PATH first, then standalone CLI installation directories omitted by GUI launch environments.

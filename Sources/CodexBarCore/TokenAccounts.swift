@@ -220,11 +220,13 @@ public struct FileTokenAccountStore: ProviderTokenAccountStoring, @unchecked Sen
         return self.fileURL
     }
 
-    public static func defaultURL() -> URL {
+    public static func defaultURL(
+        appName: String = MapleBarIdentity.isMapleBar ? "MapleBar" : "CodexBar") -> URL
+    {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser
         return base
-            .appendingPathComponent("CodexBar", isDirectory: true)
+            .appendingPathComponent(appName, isDirectory: true)
             .appendingPathComponent("token-accounts.json")
     }
 }

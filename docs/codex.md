@@ -23,7 +23,7 @@ cards in Overview. The existing account source and provider selection remain unc
 [Overview account rows](configuration.md#menu-bar-controls).
 
 The **Plan Usage** submenu includes recorded remaining-quota burndown above utilization history,
-including saved Monthly windows. See [recorded quota burndown](widgets/burndown-proof.md)
+including saved Monthly windows. See [recorded quota burndown](https://github.com/romanfabiian234-oss/mausebot-bar/blob/7ef3ecfee0fa3e8a34187d0d93272937a6419d21/docs/widgets/burndown-proof.md)
 for capture-age semantics and the existing history retention/privacy behavior.
 
 Codex reads account usage through PAT, OAuth, CLI RPC, or an explicitly selected web dashboard source.

@@ -4,6 +4,8 @@ import Foundation
 public actor SessionToolActivityStore {
     public static let shared = SessionToolActivityStore()
     private var cache: [SessionToolActivitySource: SessionToolActivitySnapshot] = [:]
+    private var previewStates: [SessionToolActivitySource: PreviewState] = [:]
+    private var previewOrder: [SessionToolActivitySource] = []
     private var recentSources: [SessionToolActivitySource] = []
     static let maximumScanBytes: UInt64 = 256 * 1024 * 1024
     static let maximumOperations = 20000
@@ -15,15 +17,128 @@ public actor SessionToolActivityStore {
 
     public init() {}
 
+    /// Agent Monitor only needs summaries of records committed before the scan began.
+    /// Details still require an unchanged snapshot so byte offsets cannot point at stale records.
+    public func loadPreview(source: SessionToolActivitySource) throws -> SessionToolActivitySnapshot {
+        try Task.checkCancellation()
+        let stamp = try Self.stamp(source.fileURL)
+        let previous = self.previewStates[source]
+        if let previous, Self.matches(previous.snapshot, stamp) { return previous.snapshot }
+        let handle = try FileHandle(forReadingFrom: source.fileURL)
+        defer { try? handle.close() }
+        let canContinue = try previous.map { state in
+            guard state.snapshot.fileNumber == stamp.number, stamp.size >= state.snapshot.fileSize,
+                  stamp.modified >= state.snapshot.modificationDate else { return false }
+            try handle.seek(toOffset: state.anchorOffset)
+            return try handle.read(upToCount: state.anchor.count) == state.anchor
+        } ?? false
+        let window: UInt64 = 8 * 1024 * 1024
+        let resume = canContinue ? previous?.resumeOffset ?? 0 : 0
+        let start = max(resume, stamp.size > window ? stamp.size - window : 0)
+        try handle.seek(toOffset: start)
+        var operations = canContinue ? previous?.snapshot.operations ?? [] : []
+        var indexed = Dictionary(uniqueKeysWithValues: operations.map { ($0.id, $0) })
+        var ignored = canContinue ? previous?.snapshot.ignoredRecordCount ?? 0 : 0
+        var partial = (canContinue && previous?.coverageIsPartial == true) || start > resume
+        var projector = SessionToolJSONProjection()
+        var offset = start
+        var recordStart = start
+        var skipFirst = start > resume
+        while offset < stamp.size {
+            try Task.checkCancellation()
+            let bytes = try handle.read(upToCount: Int(min(65536, stamp.size - offset))) ?? Data()
+            if bytes.isEmpty { break }
+            for byte in bytes {
+                offset += 1
+                if skipFirst {
+                    if byte == 10 { skipFirst = false; recordStart = offset }
+                    continue
+                }
+                if byte != 10 { projector.consume(byte); continue }
+                if let projected = projector.finish(),
+                   let root = try? JSONSerialization.jsonObject(with: projected) as? [String: Any]
+                {
+                    if let operation = SessionToolActivityParser.operation(
+                        from: root, source: source, offset: recordStart, length: Int(offset - recordStart))
+                    {
+                        indexed[operation.id] = operation
+                    } else if SessionToolActivityParser.isUnindexedNativeOperation(root, source: source) {
+                        partial = true
+                        ignored += 1
+                    }
+                } else if projector.hasBytes {
+                    partial = true
+                    ignored += 1
+                }
+                projector = SessionToolJSONProjection()
+                recordStart = offset
+                if indexed.count > Self.maximumOperations + 1000 {
+                    let newest = Self.newestPreviewOperations(indexed)
+                    indexed = Dictionary(uniqueKeysWithValues: newest.map { ($0.id, $0) })
+                    partial = true
+                }
+            }
+        }
+        operations = Self.newestPreviewOperations(indexed)
+        partial = partial || indexed.count > Self.maximumOperations || skipFirst
+        let coverageIsPartial = partial
+        partial = partial || projector.hasBytes
+        let current = try Self.stamp(source.fileURL)
+        guard current.number == stamp.number, current.size >= stamp.size,
+              current.modified >= stamp.modified else { throw SessionToolActivityError.sourceChanged }
+        let snapshot = SessionToolActivitySnapshot(
+            source: source,
+            operations: operations,
+            ignoredRecordCount: ignored,
+            isPartial: partial || current.size > stamp.size,
+            fileSize: stamp.size,
+            modificationDate: stamp.modified,
+            fileNumber: stamp.number)
+        let anchorOffset = stamp.size > 4096 ? stamp.size - 4096 : 0
+        try handle.seek(toOffset: anchorOffset)
+        let anchor = try handle.read(upToCount: Int(stamp.size - anchorOffset)) ?? Data()
+        self.previewStates[source] = PreviewState(
+            snapshot: snapshot,
+            resumeOffset: recordStart,
+            anchorOffset: anchorOffset,
+            anchor: anchor,
+            coverageIsPartial: coverageIsPartial)
+        self.previewOrder.removeAll { $0 == source }
+        self.previewOrder.append(source)
+        while self.previewOrder.count > 4 || self.previewStates.values.reduce(
+            0,
+            { $0 + $1.snapshot.operations.count }) >
+            Self.maximumCachedOperations
+        {
+            self.previewStates.removeValue(forKey: self.previewOrder.removeFirst())
+        }
+        return snapshot
+    }
+
+    private struct PreviewState {
+        let snapshot: SessionToolActivitySnapshot
+        let resumeOffset: UInt64
+        let anchorOffset: UInt64
+        let anchor: Data
+        let coverageIsPartial: Bool
+    }
+
+    private static func newestPreviewOperations(
+        _ indexed: [SessionToolOperation.Identity: SessionToolOperation]) -> [SessionToolOperation]
+    {
+        Array(indexed.values.sorted {
+            $0.completedAt == $1.completedAt ? $0.recordOffset > $1.recordOffset : $0.completedAt > $1.completedAt
+        }.prefix(self.maximumOperations))
+    }
+
     public func load(source: SessionToolActivitySource) throws -> SessionToolActivitySnapshot {
         try Task.checkCancellation()
         let stamp = try Self.stamp(source.fileURL)
         if let cached = self.cache[source], Self.matches(cached, stamp) { return cached }
         let snapshot = try Self.scan(source: source, stamp: stamp)
         try Task.checkCancellation()
-        guard try Self.matches(snapshot, Self.stamp(source.fileURL)) else {
-            throw SessionToolActivityError.sourceChanged
-        }
+        let current = try Self.stamp(source.fileURL)
+        guard Self.matches(snapshot, current) else { throw SessionToolActivityError.sourceChanged }
         self.cache[source] = snapshot
         self.recentSources.removeAll { $0 == source }
         self.recentSources.append(source)

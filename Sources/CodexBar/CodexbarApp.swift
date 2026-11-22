@@ -45,7 +45,15 @@ enum CodexBarEntryPoint {
         guard CodexBarLaunchMode.resolve(arguments: CommandLine.arguments) == .application else {
             return
         }
-        TerminalLauncher().cleanUpAbandonedConfigs()
+        if MapleBarIdentity.isMapleBar {
+            // Child CLI helpers must inherit the isolated config path and Keychain policy.
+            setenv("MAPLEBAR_APP_CONTEXT", "1", 1)
+            setenv("CODEXBAR_CONFIG", MapleBarIdentity.configURL().path, 1)
+            setenv("CODEXBAR_DISABLE_KEYCHAIN_ACCESS", "1", 1)
+            KeychainAccessGate.forceDisabledForProcess(reason: "MapleBar preview: isolated Keychain")
+        } else {
+            TerminalLauncher().cleanUpAbandonedConfigs()
+        }
         CodexBarApp.main()
     }
 
@@ -68,7 +76,8 @@ struct CodexBarApp: App {
         let storedLevel = CodexBarLog.parseLevel(UserDefaults.standard.string(forKey: "debugLogLevel")) ?? .verbose
         let level = CodexBarLog.parseLevel(env["CODEXBAR_LOG_LEVEL"]) ?? storedLevel
         CodexBarLog.bootstrapIfNeeded(.init(
-            destination: .oslog(subsystem: "com.steipete.codexbar"),
+            destination: .oslog(subsystem: MapleBarIdentity.isMapleBar ? MapleBarIdentity
+                .bundleID : "com.steipete.codexbar"),
             level: level,
             json: false))
 
@@ -77,7 +86,7 @@ struct CodexBarApp: App {
         let gitCommit = Bundle.main.object(forInfoDictionaryKey: "CodexGitCommit") as? String ?? "unknown"
         let buildTimestamp = Bundle.main.object(forInfoDictionaryKey: "CodexBuildTimestamp") as? String ?? "unknown"
         CodexBarLog.logger(LogCategories.app).info(
-            "CodexBar starting",
+            MapleBarIdentity.isMapleBar ? "MapleBar starting" : "CodexBar starting",
             metadata: [
                 "version": version,
                 "build": build,
@@ -130,8 +139,10 @@ struct CodexBarApp: App {
         }
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button(L("About CodexBar")) {
+                Button {
                     self.appDelegate.openSettings(pane: .about)
+                } label: {
+                    Text(verbatim: "About MapleBar")
                 }
             }
             CommandGroup(replacing: .appSettings) {
@@ -141,10 +152,13 @@ struct CodexBarApp: App {
                 .keyboardShortcut(",", modifiers: .command)
             }
             CommandGroup(replacing: .help) {
-                Button(L("CodexBar Help")) {
-                    guard let url = URL(string: "https://github.com/steipete/CodexBar/blob/main/README.md")
+                Button {
+                    guard let url =
+                        URL(string: "https://github.com/romanfabiian234-oss/mausebot-bar/blob/main/README.md")
                     else { return }
                     NSWorkspace.shared.open(url)
+                } label: {
+                    Text(verbatim: "MapleBar Help")
                 }
             }
         }
@@ -365,7 +379,7 @@ private func makeUpdaterController() -> UpdaterProviding {
         return DisabledUpdaterController(unavailableReason: "Updates unavailable in this build.")
     }
 
-    if InstallOrigin.isHomebrewCask(appBundleURL: bundleURL) {
+    if !MapleBarIdentity.isMapleBar, InstallOrigin.isHomebrewCask(appBundleURL: bundleURL) {
         return HomebrewUpdaterController(
             savedAutoCheck: (UserDefaults.standard.object(forKey: "autoUpdateEnabled") as? Bool) ?? true,
             notifier: HomebrewUpdateNotifier(dependencies: .live))

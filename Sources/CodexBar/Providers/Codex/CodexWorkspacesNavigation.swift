@@ -88,7 +88,7 @@ final class CodexWorkspacesWindowController: NSWindowController {
         self.window?.makeKeyAndOrderFront(nil)
     }
 
-    fileprivate static func inspectorConfiguration(
+    static func inspectorConfiguration(
         store: UsageStore,
         settings: SettingsStore) -> CodexWorkspacesInspectorModel.Configuration
     {

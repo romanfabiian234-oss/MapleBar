@@ -219,28 +219,7 @@ extension CodexBarCLI {
     }
 
     static func weeklyProgressWorkDaysFromDefaults() -> Int? {
-        let domains = [
-            "com.steipete.codexbar",
-            "com.steipete.codexbar.debug",
-        ]
-        for domain in domains {
-            #if os(macOS)
-            let cfDomain = domain as CFString
-            CFPreferencesSynchronize(cfDomain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-            if let cfValue = CFPreferencesCopyValue(
-                "weeklyProgressWorkDays" as CFString,
-                cfDomain,
-                kCFPreferencesCurrentUser,
-                kCFPreferencesAnyHost) as? Int
-            {
-                return cfValue
-            }
-            #endif
-            if let value = UserDefaults(suiteName: domain)?.object(forKey: "weeklyProgressWorkDays") as? Int {
-                return value
-            }
-        }
-        return UserDefaults.standard.object(forKey: "weeklyProgressWorkDays") as? Int
+        self.valueFromAppDefaults("weeklyProgressWorkDays")
     }
 
     /// The app's "Hide personal information" privacy toggle. Read per request so the
@@ -266,7 +245,10 @@ extension CodexBarCLI {
     }
 
     static func valueFromAppDefaults<Value>(_ key: String) -> Value? {
-        for domain in ["com.steipete.codexbar", "com.steipete.codexbar.debug"] {
+        let domains = MapleBarIdentity.isMapleBar
+            ? [MapleBarIdentity.preferencesDomain]
+            : ["com.steipete.codexbar", "com.steipete.codexbar.debug"]
+        for domain in domains {
             #if os(macOS)
             let cfDomain = domain as CFString
             CFPreferencesSynchronize(cfDomain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)

@@ -69,7 +69,7 @@ extension KeychainCacheStore {
         guard let appBundle = executableURL.flatMap(self.appBundleURL(containing:))
         else { return [] }
         append(appBundle.path)
-        append(appBundle.appendingPathComponent("Contents/Helpers/CodexBarCLI").path)
+        append(appBundle.appendingPathComponent("Contents/Helpers/\(MapleBarIdentity.cliExecutableName)").path)
         if let executableURL {
             append(executableURL.path)
         }

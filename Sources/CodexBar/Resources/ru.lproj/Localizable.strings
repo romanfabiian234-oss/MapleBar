@@ -2853,3 +2853,11 @@
 "Google Developer Program returned an unrecognized response. Update CodexBar and try again." = "Google Developer Program вернул неизвестный ответ. Обновите CodexBar и повторите попытку.";
 "Google session expired or invalid." = "Срок действия сеанса Google истёк или сеанс недействителен.";
 "No Google Developer Program session cookies found. Sign in at me.developers.google.com/benefits or paste a Cookie header." = "Файлы cookie сеанса Google Developer Program не найдены. Войдите на me.developers.google.com/benefits или вставьте заголовок Cookie.";
+
+/* MapleBar resource monitoring */
+"Mac Status" = "Состояние Mac";
+"CPU covers all cores. RAM includes application, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "CPU — загрузка всех ядер. RAM — память приложений, закреплённая и сжатая память. Файловый кеш не учитывается. Нагрев — состояние macOS, градусы недоступны.";
+"Process CPU is per core. RAM is resident memory. A process may serve several sessions." = "CPU процесса считается на одно ядро. RAM — резидентная память. Процесс может обслуживать несколько сессий.";
+"No dedicated session PID is known. These processes serve the application and other sessions." = "Отдельный PID сессии неизвестен. Эти процессы обслуживают приложение и другие сессии.";
+
+"Search sessions by name, project or ID" = "Поиск по названию, проекту или ID";

@@ -131,6 +131,7 @@ struct AdaptiveRolloutActivityTests {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy/MM/dd"
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
         let directory = fixture.root.appendingPathComponent("codex-home/sessions/\(formatter.string(from: yesterday))")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: fixture.rollout, to: directory.appendingPathComponent("rollout-old.jsonl"))
@@ -308,6 +309,7 @@ struct AdaptiveRolloutActivityTests {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyy/MM/dd"
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
             let directory = self.root.appendingPathComponent("codex-home/sessions/\(formatter.string(from: Self.now))")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             self.rollout = directory.appendingPathComponent("rollout-fixture.jsonl")

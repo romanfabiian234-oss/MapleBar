@@ -110,6 +110,11 @@ jobs:
       - name: Lint
         run: ./Scripts/lint.sh lint-linux
 
+      - name: Validate independent MapleBar signed update policy
+        run: python3 -m unittest discover -s .github/scripts -p 'test_maplebar_updates.py' -v
+      - name: Verify MapleBar preview cannot replace CodexBar
+        run: python3 Scripts/test_maplebar_preview_safety.py
+
   swift-test-macos:
     needs: changes
     if: ${{ needs.changes.outputs.macos-tests == 'true' && needs.changes.outputs.macos-tests-deferred != 'true' }}

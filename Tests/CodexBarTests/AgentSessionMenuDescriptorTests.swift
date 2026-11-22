@@ -5,6 +5,35 @@ import Testing
 
 @MainActor
 struct AgentSessionMenuDescriptorTests {
+    @Test
+    func `MapleBar places system metrics and sessions before contextual actions`() {
+        let settings = testSettingsStore(
+            suiteName: "MapleBar-menu-order", userDefaults: InMemoryUserDefaults())
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings,
+            startupBehavior: .testing)
+        let descriptor = MenuDescriptor.build(
+            provider: .codex,
+            store: store,
+            settings: settings,
+            account: AccountInfo(
+                email: nil,
+                plan: nil),
+            updateReady: false,
+            agentSessionsEnabled: true,
+            systemMonitorEnabled: true,
+            localAgentSessions: [Self.session(id: "local", host: "local", activity: Date())])
+        let entries = descriptor.sections.flatMap(\.entries)
+        let system = entries.firstIndex { if case .systemMonitor = $0 { return true }; return false }
+        let session = entries.firstIndex { if case .action(_, .focusAgentSession) = $0 { return true }; return false }
+        let settingsIndex = entries.firstIndex { if case .action(_, .settings) = $0 { return true }; return false }
+        #expect(system != nil && session != nil && settingsIndex != nil)
+        #expect((system ?? .max) < (session ?? -1))
+        #expect((session ?? .max) < (settingsIndex ?? -1))
+    }
+
     @Test(arguments: [false, true])
     func `stay awake status follows the held assertion independently of session visibility`(held: Bool) {
         let settings = testSettingsStore(suiteName: "awake-menu-\(held)")
@@ -216,18 +245,19 @@ struct AgentSessionMenuDescriptorTests {
             return
         }
         #expect(header == "Agent Sessions (2)")
-        guard case let .action(localTitle, .focusAgentSession(_, remoteHost)) = section.entries[1] else {
+        guard case let .action(localTitle, .focusAgentSession(_, remoteHost)) = section.entries[2] else {
             Issue.record("Expected local session action")
             return
         }
-        #expect(localTitle.contains("alpha — codex · cli · 1m"))
+        #expect(localTitle.contains("alpha\ncodex · Работает · с начала") && localTitle
+            .contains("активность 1 мин назад"))
         #expect(remoteHost == nil)
-        guard case let .text(remoteGroup, .secondary) = section.entries[2] else {
+        guard case let .text(remoteGroup, .secondary) = section.entries[3] else {
             Issue.record("Expected remote group")
             return
         }
         #expect(remoteGroup == "clawmac — 1")
-        guard case let .unavailable(title, tooltip) = section.entries[4] else {
+        guard case let .unavailable(title, tooltip) = section.entries[5] else {
             Issue.record("Expected unreachable host")
             return
         }
@@ -256,11 +286,11 @@ struct AgentSessionMenuDescriptorTests {
             activity: now,
             sessionName: "Fix Claude reauthorization")
 
-        #expect(Self.actionTitle(for: session, style: .project, now: now).contains("⌘ alpha —"))
+        #expect(Self.actionTitle(for: session, style: .project, now: now).contains("⌘ Fix Claude reauthorization\n"))
         #expect(Self.actionTitle(for: session, style: .descriptive, now: now)
-            .contains("⌘ Fix Claude reauthorization —"))
+            .contains("⌘ Fix Claude reauthorization\n"))
         #expect(Self.actionTitle(for: session, style: .descriptiveAndProject, now: now)
-            .contains("⌘ Fix Claude reauthorization · alpha —"))
+            .contains("⌘ Fix Claude reauthorization · alpha\n"))
     }
 
     @Test
@@ -281,7 +311,7 @@ struct AgentSessionMenuDescriptorTests {
             host: "local-mac")
 
         let title = Self.actionTitle(for: session, style: .project, now: now)
-        #expect(title.contains("π alpha — omp · cli · 0s"))
+        #expect(title.contains("π alpha\nomp · Работает") && title.contains("активность 0 с назад"))
     }
 
     @Test
@@ -387,8 +417,10 @@ struct AgentSessionMenuDescriptorTests {
             remoteHosts: [],
             labelStyle: style,
             now: now)
-        guard case let .action(title, _) = section.entries[1] else { return "" }
-        return title
+        return section.entries.compactMap { entry -> String? in
+            if case let .action(title, .focusAgentSession) = entry { return title }
+            return nil
+        }.first ?? ""
     }
 
     private static func containsAgentSessions(in entries: [MenuDescriptor.Entry]) -> Bool {
