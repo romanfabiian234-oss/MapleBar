@@ -19,6 +19,7 @@ struct MenuDescriptor {
 
     struct Section {
         var entries: [Entry]
+        var isAgentSessionSection = false
     }
 
     enum Entry {
@@ -231,7 +232,7 @@ struct MenuDescriptor {
         if totalCount == 0 {
             entries.append(.unavailable("No agent sessions found", nil))
         }
-        return Section(entries: entries)
+        return Section(entries: entries, isAgentSessionSection: true)
     }
 
     private static func agentSessionRowTitle(
