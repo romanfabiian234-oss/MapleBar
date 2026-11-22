@@ -53,6 +53,16 @@ struct AgentSessionJSONTests {
     }
 
     @Test
+    func `completed sessions preserve supported wire states in v1 and v2`() throws {
+        var session = try #require(self.makeProtocolFixture().first)
+        session.state = .completed
+        let legacy = CodexBarCLI.sessionsForJSON([session], includePiFamily: false)
+        #expect(legacy.first?.state == .idle)
+        #expect(CodexBarCLI.sessionsForJSON([session], includePiFamily: true).first?.state == .idle)
+        #expect(CodexBarCLI.renderSessionsTable([session]).contains("completed"))
+    }
+
+    @Test
     func `versioned JSON flags preserve legacy compatibility and expose Pi-family sessions only in v2`() throws {
         let sessions = self.makeProtocolFixture()
         let parser = CommandParser(signature: CommandSignature.describe(SessionsOptions()))

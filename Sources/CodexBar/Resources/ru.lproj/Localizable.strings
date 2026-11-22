@@ -2859,3 +2859,5 @@
 "CPU covers all cores. RAM includes active, wired and compressed memory. Heat is the macOS thermal state. Celsius is unavailable." = "CPU — загрузка всех ядер. RAM — активная, проводная и сжатая память. Нагрев — состояние macOS, градусы недоступны.";
 "Process CPU is per core. RAM is resident memory. A process may serve several sessions." = "CPU процесса считается на одно ядро. RAM — резидентная память. Процесс может обслуживать несколько сессий.";
 "No dedicated session PID is known. These processes serve the application and other sessions." = "Отдельный PID сессии неизвестен. Эти процессы обслуживают приложение и другие сессии.";
+
+"Search sessions by name, project or ID" = "Поиск по названию, проекту или ID";

@@ -14,6 +14,7 @@ struct AgentMonitorUsageRevision: Equatable {
 final class AgentMonitorModel {
     let sessions: AgentSessionsStore
     let activity: AgentMonitorActivityModel
+    let history: AgentSessionHistoryModel
     var directory: String?
     var snapshot: GitWorktreeSnapshot?
     var selectedFile: String?
@@ -42,6 +43,17 @@ final class AgentMonitorModel {
         usageRevision: @escaping @MainActor () -> AgentMonitorUsageRevision?)
     {
         self.sessions = sessions
+        let home = usageRevision()?.configuration.codexHomePath ??
+            ProcessInfo.processInfo.environment["CODEX_HOME"] ?? NSHomeDirectory() + "/.codex"
+        self.history = AgentSessionHistoryModel { cursor, query in
+            guard await sessions.sessionHistoryEnabled else {
+                return AgentSessionHistoryPage(error: "Отображение сессий отключено в настройках")
+            }
+            return await Task.detached(priority: .utility) {
+                CodexSessionCatalog(codexHomeDirectory: URL(fileURLWithPath: home))
+                    .page(after: cursor, search: query)
+            }.value
+        }
         self.activity = AgentMonitorActivityModel(cachedUsageLoader: cachedUsageLoader)
         self.usageRevision = usageRevision
         self.directory = sessions.localSessions.first(where: { $0.state == .active && $0.cwd != nil })?.cwd
@@ -49,6 +61,7 @@ final class AgentMonitorModel {
 
     func start() {
         self.sessions.refreshOnMenuOpen()
+        if self.sessions.sessionHistoryEnabled { self.history.load(reset: true) }
         guard self.monitoringTask == nil else { return }
         self.monitoringTask = Task { [weak self] in
             while let self, !Task.isCancelled {
@@ -80,6 +93,7 @@ final class AgentMonitorModel {
     }
 
     func stop() {
+        self.history.stop()
         self.usageObserverGeneration &+= 1
         self.lastUsageRevision = nil
         if let observer = self.indexObserver {
@@ -454,46 +468,59 @@ private struct AgentMonitorView: View {
 
     private var sessionsSidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Агенты")
-                .font(.subheadline.weight(.semibold))
-                .padding(12)
-            Divider()
-            List {
-                ForEach(self.model.sessions.localSessions) { session in
-                    Button {
-                        self.model.selectSession(session)
-                        if !self.model.isExpanded { self.toggleSize() }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(session.state == .active ? Color.green : Color.gray)
-                                    .frame(width: 6, height: 6)
-                                Text(session.provider.rawValue.capitalized)
-                                    .font(.caption.weight(.semibold))
-                            }
-                            Text(session.projectName ?? session.cwd.map {
-                                URL(fileURLWithPath: $0).lastPathComponent
-                            } ?? "Без проекта")
-                                .font(.caption)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            Text(session.state == .active ? "Работает" : "Ожидание")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                    .help(session.cwd ?? "Рабочая папка неизвестна")
+            Text("Сессии агентов").font(.subheadline.weight(.semibold)).padding(12)
+            TextField(L("Search sessions by name, project or ID"), text: Binding(
+                get: { self.model.history.search }, set: { self.model.history.search = $0 }))
+                .textFieldStyle(.roundedBorder).padding(.horizontal, 8).padding(.bottom, 8)
+                .onChange(of: self.model.history.search) { self.model.history.load(reset: true) }
+                .onChange(of: self.model.sessions.sessionHistoryEnabled) { _, enabled in
+                    if enabled { self.model.history.load(reset: true) } else { self.model.history.clear() }
                 }
-            }
-            .listStyle(.sidebar)
-            if self.model.sessions.localSessions.isEmpty {
-                Text("Нет обнаруженных сессий. Их отображение включается в настройках.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .padding(10)
+            Divider()
+            TimelineView(.periodic(from: .now, by: 15)) { context in
+                List {
+                    let sessions = self.model.history.displayedSessions(live: self.model.sessions.localSessions)
+                    ForEach([AgentSession.State.active, .idle, .completed], id: \.rawValue) { state in
+                        let group = sessions.filter { $0.state == state }
+                        if !group.isEmpty {
+                            Section(AgentSessionPresentation.stateLabel(state)) {
+                                ForEach(group) { session in
+                                    Button {
+                                        self.model.selectSession(session)
+                                        if !self.model.isExpanded { self.toggleSize() }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Label(
+                                                session.sessionName ?? session.projectName ?? session.id,
+                                                systemImage: state == .active ? "circle.fill" : "bubble.left")
+                                                .font(.caption.weight(.medium)).lineLimit(2)
+                                                .foregroundStyle(state == .active ? .green : .primary)
+                                            Text(AgentSessionPresentation.subtitle(session, now: context.date))
+                                                .font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("\(session.id)\n\(session.cwd ?? "Рабочая папка неизвестна")")
+                                }
+                            }
+                        }
+                    }
+                    if self.model.history.hasMore {
+                        Button("Показать больше") { self.model.history.load() }
+                            .disabled(self.model.history.isLoading)
+                    }
+                    if self.model.history.isLoading { ProgressView().controlSize(.small) }
+                    if let error = self.model.history.error {
+                        Text(error).font(.caption2).foregroundStyle(.secondary)
+                        Button("Повторить") { self.model.history.load(reset: self.model.history.sessions.isEmpty) }
+                    }
+                    if sessions.isEmpty, !self.model.history.isLoading {
+                        Text("Сессии не найдены").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .listStyle(.sidebar)
             }
         }
     }

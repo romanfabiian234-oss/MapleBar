@@ -3,20 +3,39 @@ import CodexBarCore
 import Foundation
 import SwiftUI
 
-private struct AgentSessionMenuRowView: View {
+struct AgentSessionMenuRowView: View {
     let title: String
     let width: CGFloat
 
+    let session: AgentSession
+    var currentSession: @MainActor () -> AgentSession? = { nil }
+
     var body: some View {
-        Text(self.title)
-            .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize))
-            .lineLimit(1)
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            let session = self.currentSession() ?? self.session
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Circle().fill(session.state == .active ? Color.green : Color.secondary)
+                        .frame(width: 6, height: 6)
+                    Text(String((self.title.components(separatedBy: "\n").first ?? self.title).dropFirst(2)))
+                        .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize)).lineLimit(1)
+                }
+                Text("\(session.dialect?.rawValue ?? session.provider.rawValue) · " +
+                    AgentSessionPresentation.stateLabel(session.state))
+                    .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 4) {
+                    Text("С начала " + AgentSessionPresentation.interval(since: session.startedAt, now: context.date))
+                    Spacer(minLength: 2)
+                    Text("Активность " + AgentSessionPresentation.interval(
+                        since: session.lastActivityAt, now: context.date) + " назад")
+                }
+                .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+            }
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 20)
-            .padding(.trailing, 12)
-            .padding(.vertical, 4)
+            .padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 6)
             .frame(width: self.width, alignment: .leading)
+        }
     }
 }
 
@@ -110,8 +129,11 @@ extension StatusItemController {
         remoteHost: String?,
         width: CGFloat) -> NSMenuItem
     {
+        let currentSession: @MainActor () -> AgentSession? = { [weak self] in
+            self?.currentAgentSession(id: session.id, remoteHost: remoteHost)
+        }
         let details = AgentSessionDetailsMenu(model: AgentSessionDetailsModel(
-            session: session, isRemote: remoteHost != nil, loader: { [weak self] in
+            session: session, isRemote: remoteHost != nil, latestSession: currentSession, loader: { [weak self] in
                 guard let self else { return nil }
                 let configuration = CodexWorkspacesWindowController.inspectorConfiguration(
                     store: self.store, settings: self.settings)
@@ -134,11 +156,11 @@ extension StatusItemController {
         // in a fixed-width hosted row instead, so it truncates within the width chosen by the rest
         // of the menu rather than expanding the popup for an unusually long project or session name.
         let item = self.makeMenuCardItem(
-            AgentSessionMenuRowView(title: title, width: width),
+            AgentSessionMenuRowView(title: title, width: width, session: session, currentSession: currentSession),
             id: "agentSession:\(remoteHost ?? "local"):\(session.id)",
             width: width,
             heightCacheScope: "agentSession",
-            heightCacheFingerprint: "singleLine",
+            heightCacheFingerprint: "sessionTwoLines",
             submenu: details,
             onClick: { [weak self] in
                 self?.focusAgentSession(id: session.id, remoteHost: remoteHost)
@@ -153,15 +175,18 @@ extension StatusItemController {
         return item
     }
 
-    private func focusAgentSession(id: String, remoteHost: String?) {
-        let session = if let remoteHost {
+    private func currentAgentSession(id: String, remoteHost: String?) -> AgentSession? {
+        if let remoteHost {
             self.agentSessions.remoteHosts
                 .first(where: { $0.host == remoteHost })?
                 .sessions.first(where: { $0.id == id })
         } else {
             self.agentSessions.localSessions.first(where: { $0.id == id })
         }
-        guard let session else { return }
+    }
+
+    private func focusAgentSession(id: String, remoteHost: String?) {
+        guard let session = self.currentAgentSession(id: id, remoteHost: remoteHost) else { return }
         self.agentSessions.focus(session, remoteHost: remoteHost)
     }
 }

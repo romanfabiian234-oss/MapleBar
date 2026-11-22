@@ -22,6 +22,7 @@ public struct AgentSession: Codable, Equatable, Sendable, Identifiable {
     public enum State: String, Codable, Sendable {
         case active
         case idle
+        case completed
     }
 
     public var id: String
@@ -635,6 +636,7 @@ public struct CodexRolloutMetadata: Equatable, Sendable {
     public let source: String?
     public let agentPath: String?
     public let isGuardian: Bool
+    public var startedAt: Date?
 
     public init(
         sessionID: String,
@@ -642,7 +644,8 @@ public struct CodexRolloutMetadata: Equatable, Sendable {
         originator: String?,
         source: String?,
         agentPath: String? = nil,
-        isGuardian: Bool = false)
+        isGuardian: Bool = false,
+        startedAt: Date? = nil)
     {
         self.sessionID = sessionID
         self.cwd = cwd
@@ -650,6 +653,7 @@ public struct CodexRolloutMetadata: Equatable, Sendable {
         self.source = source
         self.agentPath = agentPath
         self.isGuardian = isGuardian
+        self.startedAt = startedAt
     }
 
     public var sessionSource: AgentSession.Source {
@@ -785,7 +789,9 @@ public enum CodexRolloutFirstLineParser {
             originator: payload["originator"] as? String,
             source: payload["source"] as? String,
             agentPath: (payload["agent_path"] as? String) ?? (threadSpawn?["agent_path"] as? String),
-            isGuardian: (subagent?["other"] as? String)?.lowercased() == "guardian")
+            isGuardian: (subagent?["other"] as? String)?.lowercased() == "guardian",
+            startedAt: ((payload["timestamp"] ?? object["timestamp"]) as? String)
+                .flatMap { CostUsageScanner.dateFromTimestamp($0) })
     }
 
     public static func read(from url: URL) -> CodexRolloutMetadata? {
@@ -810,11 +816,13 @@ public enum CodexRolloutFirstLineParser {
         modifiedAt: Date,
         pid: Int32? = nil,
         startedAt: Date? = nil,
+        includeHistory: Bool = false,
         host: String,
         config: SessionScanConfig = SessionScanConfig(),
         now: Date = Date()) -> AgentSession?
     {
-        guard pid != nil || now.timeIntervalSince(modifiedAt) <= config.fileOnlyWindow else { return nil }
+        guard includeHistory || pid != nil || now.timeIntervalSince(modifiedAt) <= config.fileOnlyWindow
+        else { return nil }
         let cwd = metadata.cwd
         // Provider-specific by design: Codex rollout metadata constructs Codex-owned local agent sessions.
         return AgentSession(
@@ -825,7 +833,7 @@ public enum CodexRolloutFirstLineParser {
             pid: pid,
             cwd: cwd,
             projectName: cwd.map { URL(fileURLWithPath: $0).lastPathComponent },
-            startedAt: startedAt,
+            startedAt: metadata.startedAt ?? startedAt,
             lastActivityAt: modifiedAt,
             transcriptPath: transcriptURL.path,
             host: host)

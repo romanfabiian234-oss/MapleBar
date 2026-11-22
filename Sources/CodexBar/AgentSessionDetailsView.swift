@@ -6,7 +6,12 @@ import SwiftUI
 @MainActor
 @Observable
 final class AgentSessionDetailsModel {
-    let session: AgentSession
+    private let initialSession: AgentSession
+    @ObservationIgnored private let latestSession: @MainActor () -> AgentSession?
+    var session: AgentSession {
+        self.latestSession() ?? self.initialSession
+    }
+
     let isRemote: Bool
     let activity: AgentMonitorActivityModel
     var files: [GitChangedFile] = []
@@ -15,8 +20,14 @@ final class AgentSessionDetailsModel {
     var cpuByPID: [Int32: Double] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    init(session: AgentSession, isRemote: Bool, loader: @escaping AgentMonitorActivityModel.CachedUsageLoader) {
-        self.session = session
+    init(
+        session: AgentSession,
+        isRemote: Bool,
+        latestSession: @escaping @MainActor () -> AgentSession? = { nil },
+        loader: @escaping AgentMonitorActivityModel.CachedUsageLoader)
+    {
+        self.initialSession = session
+        self.latestSession = latestSession
         self.isRemote = isRemote
         self.activity = AgentMonitorActivityModel(cachedUsageLoader: loader)
     }
@@ -42,11 +53,11 @@ final class AgentSessionDetailsModel {
                     self.gitMessage = "Изменения Git недоступны"
                 }
             } else { self.gitMessage = "Рабочая папка неизвестна" }
-            let pid = self.session.pid
             let providerName = self.session.provider.rawValue
             var previous: [Int32: AgentProcessResource] = [:]
             var previousAt = ContinuousClock.now
             while !Task.isCancelled {
+                let pid = self.session.pid
                 let records = await Task.detached(priority: .utility) {
                     if let pid { return MacResourceReader.processes(rootPID: pid) }
                     return MacResourceReader.sharedAgentProcesses(providerName: providerName)
@@ -111,8 +122,24 @@ private struct AgentSessionDetailsView: View {
                         .font(.headline)
                     Text(self.model.session.sessionName ?? self.model.session.projectName ?? "Сессия агента")
                         .font(.subheadline).lineLimit(2)
-                    Text(self.model.session.state == .active ? "Работает" : "Ожидание")
+                    Text(AgentSessionPresentation.stateLabel(self.model.session.state))
                         .foregroundStyle(self.model.session.state == .active ? .green : .secondary)
+                }
+                TimelineView(.periodic(from: .now, by: 15)) { context in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Проект: \(self.model.session.projectName ?? "—")")
+                        let session = self.model.session
+                        let start = session.startedAt?.formatted(date: .abbreviated, time: .shortened) ?? "—"
+                        let age = AgentSessionPresentation.interval(since: session.startedAt, now: context.date)
+                        let activity = AgentSessionPresentation.interval(
+                            since: session.lastActivityAt,
+                            now: context.date)
+                        Text("Начало: \(start)")
+                        Text("С начала сессии: \(age)")
+                        Text("Последняя активность: \(activity) назад")
+                        Text("ID: \(self.model.session.id)").textSelection(.enabled)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
                 Divider()
                 if self.model.isRemote {

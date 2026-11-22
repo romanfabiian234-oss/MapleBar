@@ -212,10 +212,17 @@ struct MenuDescriptor {
         let totalCount = localSessions.count + visibleRemoteHosts.reduce(0) { $0 + $1.sessions.count }
         var entries: [Entry] = [.text("Agent Sessions (\(totalCount))", .headline)]
 
-        for session in localSessions {
-            entries.append(.action(
-                self.agentSessionRowTitle(session, labelStyle: labelStyle, now: now),
-                .focusAgentSession(session, remoteHost: nil)))
+        let sorted = AgentSessionPresentation.sorted(localSessions)
+        let working = sorted.filter { $0.state == .active }
+        let waiting = sorted.filter { $0.state == .idle }
+        let recent = sorted.filter { $0.state == .completed }
+        for (heading, group) in [("Работают", working), ("Ожидают", waiting), ("Недавние", Array(recent.prefix(3)))] {
+            if !group.isEmpty { entries.append(.text(heading, .secondary)) }
+            for session in group {
+                entries.append(.action(
+                    self.agentSessionRowTitle(session, labelStyle: labelStyle, now: now),
+                    .focusAgentSession(session, remoteHost: nil)))
+            }
         }
         for remoteHost in visibleRemoteHosts {
             if let error = remoteHost.error {
@@ -232,6 +239,7 @@ struct MenuDescriptor {
         if totalCount == 0 {
             entries.append(.unavailable("No agent sessions found", nil))
         }
+        entries.append(.action("Показать больше…", .openAgentMonitor))
         return Section(entries: entries, isAgentSessionSection: true)
     }
 
@@ -240,31 +248,16 @@ struct MenuDescriptor {
         labelStyle: AgentSessionLabelStyle,
         now: Date) -> String
     {
-        let state = session.state == .active ? "●" : "○"
+        let state = session.state == .active ? "●" : session.state == .completed ? "◌" : "○"
         let providerGlyph = switch session.provider {
         case .codex: "⌘"
         case .claude: "✦"
         case .pi: "π"
         }
-        let label = labelStyle.label(for: session)
-        let providerTag = session.dialect?.rawValue ?? session.provider.rawValue
-        return "\(state) \(providerGlyph) \(label) — \(providerTag) · " +
-            "\(session.source.rawValue) · \(self.agentSessionAge(session, now: now))"
-    }
-
-    private static func agentSessionAge(_ session: AgentSession, now: Date) -> String {
-        guard let activity = session.lastActivityAt ?? session.startedAt else { return "now" }
-        let seconds = max(0, Int(now.timeIntervalSince(activity)))
-        if seconds < 60 {
-            return "\(seconds)s"
-        }
-        if seconds < 3600 {
-            return "\(seconds / 60)m"
-        }
-        if seconds < 86400 {
-            return "\(seconds / 3600)h"
-        }
-        return "\(seconds / 86400)d"
+        let label = labelStyle == .project
+            ? session.sessionName ?? labelStyle.label(for: session)
+            : labelStyle.label(for: session)
+        return "\(state) \(providerGlyph) \(label)\n" + AgentSessionPresentation.subtitle(session, now: now)
     }
 
     private static func usageSection(

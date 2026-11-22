@@ -131,6 +131,10 @@ final class AgentSessionsStore {
         if let powerAssertionID { self.powerAssertion.release(powerAssertionID) }
     }
 
+    var sessionHistoryEnabled: Bool {
+        self.settings.agentSessionsEnabled
+    }
+
     var totalCount: Int {
         self.localSessions.count + self.remoteHosts.reduce(0) { $0 + $1.sessions.count }
     }
