@@ -68,7 +68,7 @@ struct MacSystemMonitorView: View {
         }
         .font(.system(size: 11))
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .frame(width: self.width)
+        .frame(width: self.width, height: 200, alignment: .topLeading)
         .help(
             L("CPU covers all cores. RAM includes active, wired and compressed memory. " +
                 "Heat is the macOS thermal state. Celsius is unavailable."))
@@ -124,7 +124,7 @@ extension StatusItemController {
         }
         let item = NSMenuItem()
         let hosting = NSHostingView(rootView: view)
-        hosting.frame = NSRect(x: 0, y: 0, width: width, height: 180)
+        hosting.frame = NSRect(x: 0, y: 0, width: width, height: 200)
         item.view = hosting
         item.isEnabled = false
         return item
