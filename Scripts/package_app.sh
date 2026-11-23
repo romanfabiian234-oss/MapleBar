@@ -405,7 +405,7 @@ cat > "$WIDGET_ENTITLEMENTS" <<PLIST
 </plist>
 PLIST
 BUILD_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+GIT_COMMIT=$(git rev-parse --short=12 HEAD 2>/dev/null || echo "unknown")
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

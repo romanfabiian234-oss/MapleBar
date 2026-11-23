@@ -2,6 +2,7 @@ import base64
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -25,6 +26,24 @@ def metadata(version="1.0.1", build=5):
 
 
 class MapleBarUpdatePolicyTests(unittest.TestCase):
+    def test_packager_source_id_is_not_shortened_by_repository_abbreviation(self):
+        source = Path("Scripts/package_app.sh").read_text()
+        assignment = next(line for line in source.splitlines() if line.startswith("GIT_COMMIT="))
+        with tempfile.TemporaryDirectory() as directory:
+            environment = {"PATH": os.environ["PATH"], "HOME": directory, "GIT_CONFIG_NOSYSTEM": "1",
+                           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "Fixture",
+                           "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_NAME": "Fixture",
+                           "GIT_COMMITTER_EMAIL": "fixture@example.invalid", "GIT_TERMINAL_PROMPT": "0"}
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=directory, env=environment, text=True).strip()
+            git("init", "--quiet")
+            git("config", "core.abbrev", "7")
+            git("commit", "--allow-empty", "--no-gpg-sign", "--quiet", "-m", "fixture")
+            packaged = subprocess.check_output(
+                ["bash", "-eu", "-c", assignment + '\nprintf "%s" "$GIT_COMMIT"'],
+                cwd=directory, env=environment, text=True).strip()
+            self.assertEqual(packaged, git("rev-parse", "HEAD")[:12])
+
     def test_stable_feed_has_signed_public_release_and_incremental_build(self):
         data = updates.appcast_with(BASE_FEED, metadata())
         root = ET.fromstring(data)
