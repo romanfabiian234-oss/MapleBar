@@ -27,6 +27,13 @@ publisher = load(ROOT / ".github/scripts/maplebar_updates.py", "local_publisher"
 
 
 class LocalUpdatePolicyTests(unittest.TestCase):
+    def test_launchd_path_uses_the_configured_python_for_subscripts(self):
+        path = worker.dependency_path("/opt/homebrew/bin/gh", "/opt/homebrew/bin/node")
+        selected = subprocess.check_output(
+            ["python3", "-c", "import sys; print(sys.executable)"], env=dict(os.environ, PATH=path), text=True).strip()
+        self.assertEqual(Path(selected).resolve(), Path(sys.executable).resolve())
+
+
     def test_only_explicit_stable_version_metadata_can_request_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "version.env"
