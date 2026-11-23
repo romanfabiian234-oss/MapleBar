@@ -341,7 +341,7 @@ def setup(root, start):
                                           "architecture": native_architecture()})
         plist = root / "LaunchAgent.plist"
         definition = {"Label": LABEL, "ProgramArguments": [sys.executable, str(root / "runner.py"), "run", "--root", str(root)],
-                      "RunAtLoad": True, "StartInterval": 900, "ProcessType": "Background", "Nice": 10, "Umask": 0o077,
+                      "RunAtLoad": True, "StartInterval": 900, "ProcessType": "Standard", "Nice": 10, "Umask": 0o077,
                       "StandardOutPath": str(root / "worker.log"), "StandardErrorPath": str(root / "worker.log")}
         if plist.is_symlink():
             raise ValueError("LaunchAgent definition must not be a symlink")
