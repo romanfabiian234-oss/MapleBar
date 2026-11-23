@@ -27,6 +27,11 @@ ORIGIN = f"https://github.com/{SOURCE}.git"
 LABEL = "com.romanfabiian.maplebar.local-updates"
 DEFAULT_ROOT = Path.home() / "Library/Application Support/MapleBar/Updates"
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+RESOURCE_POLL_SECONDS = 60
+
+
+class BuildDeferred(Exception):
+    pass
 
 
 def private_directory(path):
@@ -136,13 +141,37 @@ def verified_feed_builds(root, data, known_build):
     return builds
 
 
-def run_step(arguments, checkout, env, log, timeout):
+def defer_for_power(power, thermal, allow_battery=False):
+    if thermal < 0 or thermal >= 2:
+        return True
+    source = power.splitlines()[0] if power.splitlines() else ""
+    if "AC Power" in source:
+        return False
+    if not allow_battery or "Battery Power" not in source:
+        return True
+    percentages = [int(value) for value in re.findall(r"(?<!\d)(\d{1,3})%;", power)]
+    return not percentages or any(value > 100 for value in percentages) or min(percentages) <= 50
+
+
+def run_step(arguments, checkout, env, log, timeout, resource_check=None):
+    if resource_check:
+        resource_check()
     process = subprocess.Popen(arguments, cwd=checkout, env=env, stdout=log,
                                stderr=subprocess.STDOUT, start_new_session=True)
+    deadline = time.monotonic() + timeout
     try:
-        code = process.wait(timeout=timeout)
-        if code:
-            raise RuntimeError(f"{Path(arguments[0]).name} failed ({code}); see the private build log")
+        while True:
+            try:
+                wait = min(RESOURCE_POLL_SECONDS, max(0, deadline - time.monotonic())) if resource_check else timeout
+                code = process.wait(timeout=wait)
+            except subprocess.TimeoutExpired:
+                if resource_check is None or time.monotonic() >= deadline:
+                    raise
+                resource_check()
+                continue
+            if code:
+                raise RuntimeError(f"{Path(arguments[0]).name} failed ({code}); see the private build log")
+            return
     except BaseException:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
@@ -228,9 +257,13 @@ def run_worker(root, force=False):
             if not force and state.get("failedCommit") == sha and time.time() - state.get("failedAt", 0) < 3600:
                 report("retry-later")
                 return
-            if "Battery Power" in capture(["pmset", "-g", "batt"]) or int(capture([root / "keys-tool", "thermal"])) >= 2:
-                report("deferred-power-or-heat")
-                return
+            def check_resources():
+                if defer_for_power(capture(["pmset", "-g", "batt"]),
+                                   int(capture([root / "keys-tool", "thermal"])),
+                                   config.get("allowBatteryBuilds") is True):
+                    raise BuildDeferred()
+
+            check_resources()
             architecture = native_architecture()
             if architecture != config["architecture"]:
                 raise ValueError("The release channel belongs to another Mac architecture")
@@ -258,13 +291,13 @@ def run_worker(root, force=False):
                 log_path = stage / "build.log"
                 descriptor = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(descriptor, "w") as log:
-                    run_step(["make", "check"], checkout, env, log, 3600)
-                    run_step(["./Scripts/test.sh", "--direct-workers", "4"], checkout, env, log, 14400)
+                    run_step(["make", "check"], checkout, env, log, 3600, check_resources)
+                    run_step(["./Scripts/test.sh", "--direct-workers", "4"], checkout, env, log, 14400, check_resources)
                     run_step([sys.executable, "-m", "unittest", "discover", "-s", ".github/scripts", "-p", "test_*.py"],
-                             checkout, env, log, 600)
+                             checkout, env, log, 600, check_resources)
                     report("building")
-                    run_step(["./Scripts/package_app.sh", "release"], checkout, package_env, log, 7200)
-                    run_step([sys.executable, "Scripts/test_maplebar_sparkle_install.py"], checkout, env, log, 600)
+                    run_step(["./Scripts/package_app.sh", "release"], checkout, package_env, log, 7200, check_resources)
+                    run_step([sys.executable, "Scripts/test_maplebar_sparkle_install.py"], checkout, env, log, 600, check_resources)
                 if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
                     raise ValueError("Source changed while it was being verified")
                 artifact.validate_app(checkout / "MapleBar.app", version, build, public_key, sha, architecture)
@@ -302,12 +335,14 @@ def run_worker(root, force=False):
                 archive, info, candidate.read_bytes(), feed,
                 notes=f"Ed25519-signed local Mac build. Source commit {sha[:12]}. No paid Actions or notarization.")
             report("published", publishedBuild=build, publishedCommit=sha, error=None, failedCommit=None)
+        except BuildDeferred:
+            report("deferred-power-or-heat", error=None)
         except Exception as error:
             report("failed", error=str(error)[:1600], failedCommit=status.get("sourceCommit"), failedAt=time.time())
             raise
 
 
-def setup(root, start):
+def setup(root, start, battery_builds=None):
     source = Path(__file__).resolve().parent.parent
     root = private_directory(root)
     with exclusive(root):
@@ -338,7 +373,9 @@ def setup(root, start):
         path = dependency_path(gh, node)
         atomic_json(root / "config.json", {"source": SOURCE, "updates": UPDATES, "publicKey": public_key,
                                           "gh": gh, "path": path, "python": sys.executable,
-                                          "architecture": native_architecture()})
+                                          "architecture": native_architecture(),
+                                          "allowBatteryBuilds": (previous or {}).get("allowBatteryBuilds", False)
+                                          if battery_builds is None else battery_builds})
         plist = root / "LaunchAgent.plist"
         definition = {"Label": LABEL, "ProgramArguments": [sys.executable, str(root / "runner.py"), "run", "--root", str(root)],
                       "RunAtLoad": True, "StartInterval": 900, "ProcessType": "Standard", "Nice": 10, "Umask": 0o077,
@@ -380,10 +417,15 @@ def main():
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     parser.add_argument("--no-start", action="store_true", help="Prepare setup without loading the LaunchAgent")
     parser.add_argument("--retry", action="store_true", help="Retry a failed source commit before its one-hour cooldown")
+    power = parser.add_mutually_exclusive_group()
+    power.add_argument("--allow-battery-above-50", dest="battery_builds", action="store_true", default=None)
+    power.add_argument("--ac-only", dest="battery_builds", action="store_false")
     args = parser.parse_args()
+    if args.battery_builds is not None and args.command != "setup":
+        parser.error("Power preferences are configured with setup")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     if args.command == "setup":
-        setup(args.root, not args.no_start)
+        setup(args.root, not args.no_start, args.battery_builds)
     elif args.command == "start":
         start_agent(args.root)
     elif args.command == "run":
