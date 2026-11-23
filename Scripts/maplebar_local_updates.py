@@ -104,6 +104,12 @@ def native_architecture():
     return value
 
 
+def dependency_path(gh, node):
+    # launchd has a minimal PATH; every script must use the interpreter chosen during setup.
+    return ":".join(dict.fromkeys([str(Path(sys.executable).parent), str(Path(gh).parent),
+                                  str(Path(node).parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+
+
 def feed_builds(data):
     if len(data) > 1024 * 1024 or b"\0" in data or b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
         raise ValueError("Unsafe appcast")
@@ -329,8 +335,7 @@ def setup(root, start):
         public_key = capture([root / "keys-tool", "public" if previous else "generate", root / "signing-key"])
         if previous and previous["publicKey"] != public_key:
             raise ValueError("Refusing to replace the channel signing key")
-        path = ":".join(dict.fromkeys([str(Path(gh).parent), str(Path(node).parent),
-                                      "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+        path = dependency_path(gh, node)
         atomic_json(root / "config.json", {"source": SOURCE, "updates": UPDATES, "publicKey": public_key,
                                           "gh": gh, "path": path, "python": sys.executable,
                                           "architecture": native_architecture()})
