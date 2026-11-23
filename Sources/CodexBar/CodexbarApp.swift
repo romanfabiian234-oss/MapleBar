@@ -187,6 +187,14 @@ protocol UpdaterProviding: AnyObject {
     var updateStatus: UpdateStatus { get }
     func checkForUpdates(_ sender: Any?)
     func installUpdate()
+    func checkForUpdatesFromRefresh()
+}
+
+extension UpdaterProviding {
+    func checkForUpdatesFromRefresh() {
+        guard self.isAvailable, !self.updateStatus.isInstalling else { return }
+        if self.updateStatus.isUpdateReady { self.installUpdate() } else { self.checkForUpdates(nil) }
+    }
 }
 
 /// Applies CodexBar's "Check for updates automatically" preference to an updater.
@@ -268,6 +276,11 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     }
 
     func installUpdate() {
+        self.checkForUpdates(nil)
+    }
+
+    func checkForUpdatesFromRefresh() {
+        guard self.updateStatus.isUpdateReady || self.controller.updater.canCheckForUpdates else { return }
         self.checkForUpdates(nil)
     }
 
@@ -385,13 +398,24 @@ private func makeUpdaterController() -> UpdaterProviding {
             notifier: HomebrewUpdateNotifier(dependencies: .live))
     }
 
-    guard isDeveloperIDSigned(bundleURL: bundleURL) else {
+    let permitsLocalUpdates = MapleBarUpdatePolicy.permitsLocalUpdates(
+        info: Bundle.main.infoDictionary ?? [:],
+        signatureIsValid: isValidLocalCodeSignature(bundleURL: bundleURL))
+    guard isDeveloperIDSigned(bundleURL: bundleURL) || permitsLocalUpdates else {
         return DisabledUpdaterController(unavailableReason: "Updates unavailable in this build.")
     }
 
     // Both choices default to on for first launch; Sparkle preserves the saved automatic-install choice.
     return SparkleUpdaterController(
         savedAutoCheck: (UserDefaults.standard.object(forKey: "autoUpdateEnabled") as? Bool) ?? true)
+}
+
+private func isValidLocalCodeSignature(bundleURL: URL) -> Bool {
+    var code: SecStaticCode?
+    guard SecStaticCodeCreateWithPath(bundleURL as CFURL, SecCSFlags(), &code) == errSecSuccess,
+          let code else { return false }
+    return SecStaticCodeCheckValidity(
+        code, SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures), nil) == errSecSuccess
 }
 #else
 private func makeUpdaterController() -> UpdaterProviding {

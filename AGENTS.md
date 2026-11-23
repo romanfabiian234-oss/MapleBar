@@ -1,10 +1,12 @@
 # MapleBar — Repository Guidelines
 
-The fork reuses upstream CodexBar core and does not yet have an independently verified
-installer. Do not merge into `main`, publish a release or replace an installed
-CodexBar while CI or macOS validation is incomplete. MapleBar's separate signed release
-procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
-`docs/RELEASING.md` is **not** the fork's release procedure.
+The fork reuses upstream CodexBar core while keeping its installation, data and update keys independent.
+The maintainer uses zero-budget local validation in place of blocked hosted Actions. Before publishing
+a local update, require `make check`, the full suite with four workers, release-policy tests, packaged
+startup checks, and the real Sparkle installation/rejection tests described in
+[docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md). Tie results to the exact source commit.
+Never replace an installed CodexBar or reuse its feed, key or identity. An infrastructure-blocked
+CI run is not a passing check. Upstream `docs/RELEASING.md` is **not** the fork's release procedure.
 
 
 > Development standard: use [PerfectSkills](https://github.com/romanfabiian234-oss/PerfectSkills) as the primary skill source: [PerfectCode](https://github.com/romanfabiian234-oss/PerfectSkills/blob/main/skills/perfectcode/SKILL.md) for code, debugging and tests, and [PerfectText](https://github.com/romanfabiian234-oss/PerfectSkills/blob/main/skills/perfecttext/SKILL.md) for standalone reports and documentation. Load only the skill and references needed for the task. When inaccessible, follow the same principles (root-cause-first, minimal complete changes, verified claims, concise writing) using this file. Repository-specific safety and release instructions remain authoritative. These links grant no additional permissions.
@@ -12,13 +14,13 @@ procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
 ## Project Structure & Modules
 - `Sources/CodexBar`: Swift 6 menu bar app (usage/credits probes, icon renderer, settings). Keep changes small and reuse existing helpers.
 - `Tests/CodexBarTests`: XCTest coverage for usage parsing, status probes, icon patterns; mirror new logic with focused tests.
-- `Scripts`: build/package helpers (`package_app.sh`, `sign-and-notarize.sh`, `build_icon.sh`, `compile_and_run.sh`). Read-only release helpers call `Scripts/mac-release`, which resolves `MAC_RELEASE_TOOL` or the shared `agent-scripts` checkout; CI owns publication.
+- `Scripts`: build/package helpers plus `maplebar_local_updates.py`, the independent local release worker. The optional Developer ID release helpers are separate from this no-cost path.
 - `docs`: release notes and process (`docs/RELEASING.md`, screenshots). Root-level zips/appcast are generated artifacts—avoid editing except during releases.
 
 ## Build, Test, Run
 - Dev preview: `./START.command` verifies and launches only this checkout's `MapleBar.app`; `./Scripts/compile_and_run.sh` stops only this checkout's MapleBar path (not other CodexBar processes). Add `--test` for the sharded full suite. No preview may access old Keychain credentials or enable updates.
 - Quick build/test: `swift build` (debug) or `swift build -c release`; `make test` for the sharded full suite.
-- Release publication is owned by `.github/workflows/release.yml`; use its default dry-run dispatch to rehearse. Repo build/signing stays in `Scripts/sign-and-notarize.sh`; see `docs/RELEASING.md`.
+- MapleBar local update publication is owned by `Scripts/maplebar_local_updates.py`; see `docs/MAPLEBAR_UPDATES.md`. The Developer ID workflow is optional and separate.
 
 ## Coding Style & Naming
 - Enforce SwiftFormat/SwiftLint: run `swiftformat Sources Tests` and `swiftlint --strict`. 4-space indent, 120-char lines, explicit `self` is intentional—do not remove.
@@ -53,7 +55,7 @@ procedure is in [docs/MAPLEBAR_UPDATES.md](docs/MAPLEBAR_UPDATES.md); upstream
 - For CLI-testable provider/parser/settings behavior, use CLI/focused tests instead of `Scripts/package_app.sh` or `./Scripts/compile_and_run.sh`.
 - Run `./Scripts/compile_and_run.sh` only when UI/runtime behavior needs bundle-level validation; it builds, tests, packages, relaunches, and verifies the app stays running.
 - Widget/Tahoe UI issues: use Parallels macOS VM plus screenshots/clicks for autonomous verification.
-- Release workflow: wait for completion and verify the complete artifact/feed/tap handoff; do not publish locally.
+- Release verification: wait for the selected MapleBar pipeline to finish and verify the complete archive and signed-feed handoff. Use the local worker for the zero-budget channel.
 - Upstream Sparkle key is only for upstream CodexBar. MapleBar releases use their own bundle ID, signing identity and Ed25519 key; never copy upstream release secrets. See `docs/MAPLEBAR_UPDATES.md`.
 - Swift concurrency: treat sibling `async let` tasks as a review red flag when one child is required and another is optional/best-effort. Prefer sequential awaits or a drained `withThrowingTaskGroup` that surfaces required failures and explicitly contains optional failures; crash stacks mentioning `swift_task_dealloc` or `asyncLet_finish_after_task_completion` should trigger an audit of nearby `async let` usage.
 - Prefer modern SwiftUI/Observation macros: use `@Observable` models with `@State` ownership and `@Bindable` in views; avoid `ObservableObject`, `@ObservedObject`, and `@StateObject`.
