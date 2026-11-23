@@ -34,6 +34,34 @@ class LocalUpdatePolicyTests(unittest.TestCase):
         self.assertEqual(Path(selected).resolve(), Path(sys.executable).resolve())
 
 
+    def test_battery_builds_require_opt_in_above_fifty_and_safe_thermal_state(self):
+        battery = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=123)\t95%; discharging; 10:00 remaining"
+        self.assertTrue(worker.defer_for_power(battery, 0))
+        self.assertFalse(worker.defer_for_power(battery, 0, True))
+        for percent in [0, 49, 50, 101]:
+            self.assertTrue(worker.defer_for_power(battery.replace("95%", f"{percent}%"), 0, True))
+        self.assertFalse(worker.defer_for_power(battery.replace("95%", "51%"), 1, True))
+        self.assertTrue(worker.defer_for_power(battery, 2, True))
+        self.assertTrue(worker.defer_for_power(battery.replace("95%;", "unknown;"), 0, True))
+        self.assertTrue(worker.defer_for_power("Unknown power source", 0, True))
+        self.assertFalse(worker.defer_for_power("AC Power", 0))
+        self.assertTrue(worker.defer_for_power("AC Power", 3))
+
+    def test_resource_deferral_terminates_and_drains_the_owned_build_process(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pid_file = root / "pid"
+            def check():
+                if pid_file.exists():
+                    raise worker.BuildDeferred()
+            program = "import os,time; from pathlib import Path; Path('pid').write_text(str(os.getpid())); time.sleep(60)"
+            with (root / "build.log").open("w") as log, patch.object(worker, "RESOURCE_POLL_SECONDS", 0.05):
+                with self.assertRaises(worker.BuildDeferred):
+                    worker.run_step([sys.executable, "-c", program], root, os.environ.copy(), log, 10, check)
+            pid = int(pid_file.read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
     def test_only_explicit_stable_version_metadata_can_request_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "version.env"
@@ -158,7 +186,7 @@ class PublicationTransactionTests(unittest.TestCase):
 
 
 class WorkerTransitionTests(unittest.TestCase):
-    def exercise(self, fail_tests=False):
+    def exercise(self, fail_tests=False, defer_power=False):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ):
             root = Path(directory)
             checkout = root / "source"
@@ -196,6 +224,8 @@ class WorkerTransitionTests(unittest.TestCase):
 
             def step(arguments, *_):
                 events.append(tuple(arguments))
+                if defer_power and arguments[0] == "./Scripts/test.sh":
+                    raise worker.BuildDeferred()
                 if fail_tests and arguments[0] == "./Scripts/test.sh":
                     raise RuntimeError("regression failed")
 
@@ -237,6 +267,17 @@ class WorkerTransitionTests(unittest.TestCase):
         self.assertEqual(state["publishedBuild"], 185)
         self.assertEqual(state["phase"], "up-to-date")
         self.assertFalse(any(isinstance(e, tuple) or e == "publish" for e in second))
+
+    def test_power_deferral_preserves_the_old_release_without_a_failure_cooldown(self):
+        events, first, second, state = self.exercise(defer_power=True)
+        self.assertEqual(first["phase"], "deferred-power-or-heat")
+        self.assertEqual(first["publishedBuild"], 184)
+        self.assertIsNone(first.get("failedCommit"))
+        self.assertIsNone(first.get("error"))
+        self.assertNotIn("publish", events)
+        self.assertNotIn("sign-archive", events)
+        self.assertEqual(state["phase"], "deferred-power-or-heat")
+        self.assertTrue(any(isinstance(event, tuple) for event in second))
 
     def test_failed_tests_preserve_the_old_version_and_retry_delay_skips_heavy_work(self):
         events, first, second, state = self.exercise(fail_tests=True)
