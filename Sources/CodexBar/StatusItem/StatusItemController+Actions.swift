@@ -146,10 +146,12 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
             for: nil,
             originatingMenuID: nil,
             originatingMenuInteractionGeneration: nil)
+        if MapleBarIdentity.isMapleBar, !self.hasPreparedForAppShutdown { self.updater.checkForUpdatesFromRefresh() }
     }
 
     @objc func refreshMenuItem(_ sender: NSMenuItem) {
         self.refreshMenuProviderNow(in: sender.menu)
+        if MapleBarIdentity.isMapleBar, !self.hasPreparedForAppShutdown { self.updater.checkForUpdatesFromRefresh() }
     }
 
     func refreshMenuProviderNow(in menu: NSMenu?) {

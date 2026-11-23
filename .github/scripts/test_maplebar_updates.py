@@ -60,6 +60,7 @@ class MapleBarUpdatePolicyTests(unittest.TestCase):
         config = "\n".join((source[start:end], 'printf "%s|%s|%s|%s" "$BUNDLE_ID" "$FEED_URL" "$BUNDLE_DISPLAY_NAME" "$AUTO_CHECKS"'))
         values = {
             "MAPLEBAR_RELEASE": "1",
+            "MAPLEBAR_LOCAL_UPDATES": "0",
             "SIGNING_MODE": "identity",
             "LOWER_CONF": "release",
             "APP_IDENTITY": "Developer ID Application: Fixture (NEWTEAM001)",
@@ -88,6 +89,35 @@ class MapleBarUpdatePolicyTests(unittest.TestCase):
         ):
             with self.subTest(override=override):
                 self.assertNotEqual(invoke(**override).returncode, 0)
+
+    def test_local_channel_has_its_own_key_feed_and_strict_release_gate(self):
+        source = Path("Scripts/package_app.sh").read_text()
+        start = source.index('# The SwiftPM module/executable target is retained')
+        end = source.index('WIDGET_BUNDLE_ID=', start)
+        config = source[start:end] + '\nprintf "%s|%s|%s" "$FEED_URL" "$LOCAL_UPDATES" "$AUTO_CHECKS"'
+        values = {
+            "MAPLEBAR_RELEASE": "0", "MAPLEBAR_LOCAL_UPDATES": "1",
+            "SIGNING_MODE": "adhoc", "LOWER_CONF": "release",
+            "MAPLEBAR_SPARKLE_PUBLIC_KEY": base64.b64encode(bytes(range(32))).decode(),
+        }
+
+        def invoke(**overrides):
+            return subprocess.run(["bash", "-eu", "-c", config], capture_output=True, text=True,
+                                  env={**os.environ, **values, **overrides})
+
+        result = invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout,
+                         "https://raw.githubusercontent.com/romanfabiian234-oss/maplebar-updates/main/appcast.xml|true|true")
+        for override in (
+            {"LOWER_CONF": "debug"}, {"SIGNING_MODE": "identity"}, {"MAPLEBAR_RELEASE": "1"},
+            {"MAPLEBAR_SPARKLE_PUBLIC_KEY": updates.UPSTREAM_KEY},
+            {"MAPLEBAR_SPARKLE_PUBLIC_KEY": "invalid"},
+        ):
+            with self.subTest(override=override):
+                self.assertNotEqual(invoke(**override).returncode, 0)
+        preview = invoke(MAPLEBAR_LOCAL_UPDATES="0")
+        self.assertEqual(preview.stdout, "|false|false")
 
     def test_fork_identity_rejects_upstream_key_and_bundle(self):
         values = {

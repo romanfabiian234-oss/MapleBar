@@ -24,6 +24,7 @@ def run(*args, token=None, **kwargs):
     env = dict(os.environ)
     if token is not None:
         env["GH_TOKEN"] = token
+    kwargs.setdefault("timeout", 120)
     return subprocess.check_output(args, text=True, env=env, **kwargs).strip()
 
 
@@ -194,6 +195,42 @@ def appcast_with(previous, info):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def publish_verified_artifact(archive, info, candidate, feed, token=None, notes="Signed MapleBar update."):
+    """Publish only a previously verified archive, then atomically advance its feed."""
+    if archive.name != info["archive"] or archive.stat().st_size != info["length"]:
+        raise ValueError("Archive metadata mismatch")
+    if sha256_file(archive) != info["sha256"]:
+        raise ValueError("Archive changed after verification")
+    # Release is published first: appcast never links to an asset that has not been uploaded.
+    with tempfile.TemporaryDirectory() as tmp:
+        existing = subprocess.run(
+            ["gh", "release", "view", info["tag"], "--repo", UPDATES],
+            env=dict(os.environ, **({"GH_TOKEN": token} if token else {})),
+            capture_output=True, text=True, timeout=60)
+        if existing.returncode != 0:
+            command = ["gh", "release", "create", info["tag"], str(archive),
+                       "--repo", UPDATES, "--target", "main", "--title",
+                       f'MapleBar {info["version"]}', "--notes",
+                       notes]
+            if "-" in info["version"]:
+                command.append("--prerelease")
+            run(*command, token=token)
+        run("gh", "release", "download", info["tag"], "--repo", UPDATES,
+            "--pattern", archive.name, "--dir", tmp, token=token)
+        downloaded = Path(tmp) / archive.name
+        if not downloaded.is_file() or sha256_file(downloaded) != info["sha256"]:
+            raise ValueError("Public release asset differs; refusing feed publication or overwrite")
+    # GitHub Contents API uses the previous blob SHA as a concurrency guard.
+    if candidate != base64.b64decode(feed["content"]):
+        run("gh", "api", f"repos/{UPDATES}/contents/appcast.xml", "--method", "PUT",
+            "-f", "branch=main", "-f", f"sha={feed['sha']}",
+            "-f", f"message=chore: publish signed {info['tag']} update",
+            "-f", "content=" + base64.b64encode(candidate).decode(), token=token)
+    current = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", token)
+    if base64.b64decode(current["content"]) != candidate:
+        raise ValueError("Published feed verification failed")
+
+
 def publish():
     assert_release_identity()
     version, build = version_info()
@@ -220,35 +257,10 @@ def publish():
     feed = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", updates_token)
     original = base64.b64decode(feed["content"])
     candidate = appcast_with(original, info)
-    # Release is published first: appcast never links to an asset that has not been uploaded.
-    with tempfile.TemporaryDirectory() as tmp:
-        existing = subprocess.run(
-            ["gh", "release", "view", info["tag"], "--repo", UPDATES],
-            env=dict(os.environ, GH_TOKEN=updates_token),
-            capture_output=True, text=True)
-        if existing.returncode == 0:
-            run("gh", "release", "download", info["tag"], "--repo", UPDATES,
-                "--pattern", archive.name, "--dir", tmp, token=updates_token)
-            downloaded = Path(tmp) / archive.name
-            assert downloaded.is_file()
-            assert sha256_file(downloaded) == info["sha256"], (
-                "Existing public release asset differs; refusing overwrite")
-        else:
-            command = ["gh", "release", "create", info["tag"], str(archive),
-                       "--repo", UPDATES, "--target", "main", "--title",
-                       f'MapleBar {version}', "--notes",
-                       f'Signed, notarized MapleBar {version}.']
-            if "-" in version:
-                command.append("--prerelease")
-            run(*command, token=updates_token)
-    # GitHub Contents API uses the previous blob SHA as a concurrency guard.
-    if candidate != original:
-        run("gh", "api", f"repos/{UPDATES}/contents/appcast.xml", "--method", "PUT",
-            "-f", "branch=main", "-f", f"sha={feed['sha']}",
-            "-f", f"message=chore: publish signed {info['tag']} update",
-            "-f", "content=" + base64.b64encode(candidate).decode(), token=updates_token)
-    current = gh_json(f"repos/{UPDATES}/contents/appcast.xml?ref=main", updates_token)
-    assert base64.b64decode(current["content"]) == candidate, "Published feed verification failed"
+    publish_verified_artifact(
+        archive, info, candidate, feed, updates_token,
+        notes=f"Signed, notarized MapleBar {version}.")
+
     print(f"Published verified MapleBar {version} update to {UPDATES}")
 
 

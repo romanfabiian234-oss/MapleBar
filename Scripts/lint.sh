@@ -158,6 +158,7 @@ run_portable_checks() {
   check_package_strip
   check_package_signing
   check_package_info_plist
+  python3 -m unittest discover -s "${ROOT_DIR}/Scripts" -p 'test_maplebar_local_updates.py'
   check_packaged_app_launch
   check_release_dsym_paths
   check_release_checksum

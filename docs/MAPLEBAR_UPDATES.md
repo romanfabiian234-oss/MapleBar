@@ -1,41 +1,97 @@
-# MapleBar — automatic signed updates
+# MapleBar — локальные подписанные обновления
 
-MapleBar reuses **Sparkle 2** already present in CodexBar. Updates are **not** taken from the upstream CodexBar feed. They require a separate Apple Developer ID, an independent Ed25519 Sparkle key, and a public **binary-only** download repository; the source code may remain private.
+Mac собирает утверждённые версии из приватного `romanfabiian234-oss/mausebot-bar` и публикует только готовое приложение в публичный `romanfabiian234-oss/maplebar-updates`. Codex, вызовы моделей и платные GitHub Actions для этого не нужны. Существующая кнопка **«Обновить» (⌘R)** продолжает обновлять данные использования и запускает Sparkle; когда пакет уже подготовлен, она открывает его установку.
 
-## One-time setup (required before the first release)
+## Канал доверия
 
-1. Create a **public** GitHub repository named `romanfabiian234-oss/maplebar-updates` with default branch `main`. Copy `docs/maplebar-appcast-bootstrap.xml` into its root as `appcast.xml`. This repository is **not created automatically**, and should contain only signed release archives and the public appcast; no source, credentials or personal data.
-2. Obtain an Apple **Developer ID Application** signing certificate and Apple notarization credentials for the app's own team. Register/configure the new bundle ID under that team (default `com.romanfabiian.maplebar`). Do not use the upstream application's certificate, identity, bundle ID or provisioning profile.
-3. Generate a new, dedicated Sparkle Ed25519 key with Sparkle's `bin/generate_keys`. Export its **private** key with `-x` to a local file. Keep that file secure, copy its base64 contents to the GitHub Actions secret below, and put only the matching **public** key into the repository variable below. Never commit the private key or share it in chat. Losing the key requires a deliberately planned key rotation.
-4. In the **private source repository**, Settings → Secrets and variables → Actions, configure:
+- У приложения собственные `com.romanfabiian.maplebar`, каталог данных и Ed25519-ключ. Обновления CodexBar и его ключ не используются.
+- Лента закреплена за `https://raw.githubusercontent.com/romanfabiian234-oss/maplebar-updates/main/appcast.xml`. Приложение требует подпись ленты и проверяет подпись архива **до распаковки**. Ошибки подписей не имеют срока автоматического обхода.
+- Сборщик проверяет фактические bundle ID, имя, версию, номер сборки, ключ, URL ленты, архитектуру, исходный commit и code signature до подписи и публикации. Sparkle сам по себе не запрещает другой bundle ID, подписанный тем же ключом, поэтому проверка идентичности выполняется отдельно и до выдачи подписи.
+- Увеличивается `BUILD_NUMBER`; существующие архивы не перезаписываются. Сначала загружается и скачивается обратно архив с проверкой SHA-256, затем лента продвигается атомарно через GitHub Contents SHA.
+- Ключ и управляющий код находятся вне checkout. Скрипты утверждённой `main` выполняются с правами текущего пользователя: доступ на запись в `main` означает право запускать код на этом Mac. Права файлов защищают ключ от других пользователей, но не изолируют его от утверждённого кода. Дополнительная внешняя песочница не применяется: macOS запрещает вложенные песочницы SwiftPM и обязательных проверок пакета.
 
-   | Repository variable | Meaning |
-   | --- | --- |
-   | `MAPLEBAR_APP_IDENTITY` | Full `Developer ID Application: ... (TEAMID)` certificate name |
-   | `MAPLEBAR_TEAM_ID` | Apple Developer team ID; must match the certificate |
-   | `MAPLEBAR_BUNDLE_ID` | Bundle ID (optional if using `com.romanfabiian.maplebar`) |
-   | `MAPLEBAR_SPARKLE_PUBLIC_KEY` | New public Ed25519 key, base64 |
+Используются локальные ad-hoc code signatures и отдельные Ed25519-подписи Sparkle. Они не равны Developer ID и нотариальному заверению Apple. Первоначальная загрузка такого приложения на другом Mac может потребовать обычного подтверждения Gatekeeper; система не отключает Gatekeeper и не обходит предупреждения. Выбранная архитектура канала соответствует Mac, на котором выполнена настройка.
 
-   | Repository secret | Meaning |
-   | --- | --- |
-   | `MAPLEBAR_SIGNING_P12`, `MAPLEBAR_SIGNING_P12_PASSWORD` | Base64 PKCS#12 signing identity and password |
-   | `MAPLEBAR_ASC_PRIVATE_KEY_P8`, `MAPLEBAR_ASC_KEY_ID`, `MAPLEBAR_ASC_ISSUER_ID` | Apple notarization API credentials |
-   | `MAPLEBAR_SPARKLE_PRIVATE_KEY` | New private Sparkle signing key (exported base64) |
-   | `MAPLEBAR_RELEASE_TOKEN` | Fine-grained GitHub token with **Contents: Read and write** access limited to `maplebar-bar-updates`; no source-repo write access needed |
+## Первоначальная настройка
 
-Do not enable public release credentials on untrusted branches. The workflow refuses upstream bundle IDs, upstream Sparkle keys, non-HTTPS feeds, invalid signatures, unknown signing identities, incomplete notarization, and absent CI evidence. It does not upload unpublished artifacts when a check fails.
+Нужны установленный Xcode с принятыми условиями, Swift, Node.js, Git и авторизованный GitHub CLI. CLI должен читать приватные исходники и писать Releases/Contents только в репозитории обновлений. Ключи провайдеров ИИ не используются.
 
-## Automatic release behavior
+1. Подготовить публичный `maplebar-updates` с веткой `main`: README, существующий LICENSE и `docs/maplebar-appcast-bootstrap.xml` как `appcast.xml`. Исходники, журнал сборки, настройки и приватный ключ туда не загружаются.
+2. Из доверенного checkout MapleBar, где уже разрешён закреплённый Sparkle SDK, выполнить:
 
-- When a new **`maplebar-vX.Y.Z`** tag is pushed in the private repository, `.github/workflows/maplebar-updates.yml` checks that the tag matches `version.env`, targets the **current** `main` commit, and that this exact commit has successful **push CI**. Increment `BUILD_NUMBER` above the last published appcast build on each version. A prerelease may use `maplebar-vX.Y.Z-beta.N` and the opt-in beta Sparkle channel.
-- CI builds both Apple Silicon and Intel binaries, identity-signs, notarizes and verifies the app, packages the outer bundle as **MapleBar.app**, and Sparkle-signs its ZIP. The signed archive and its matching feed entry are published only to the separate public updates repository. The action cannot publish from a manually dispatched run; manual runs verify the release only.
-- Existing signed **MapleBar** installations read that feed through Sparkle. By default, automatic checks and download/install are enabled in Info.plist, but the user's saved update preferences are respected. Sparkle chooses when to check, stage, install and restart; publication is **not instant installation**.
-- Ordinary commits and pull requests **do not automatically release or replace an installed application**. A release needs a version tag and passing checks. The upstream CodexBar release workflow is unchanged.
+   ```sh
+   python3 Scripts/maplebar_local_updates.py setup --no-start
+   ```
 
-## Testing and recovery
+   Команда готовит независимый сборщик, но не устанавливает активный LaunchAgent. Данные размещаются в `~/Library/Application Support/MapleBar/Updates` с правами 0700. `signing-key` имеет права 0600. В выводе показывается только публичный ключ. Существующий ключ не заменяется; при его потере требуется восстановление, а не автоматическая генерация нового.
 
-Use `python3 -m unittest discover -s .github/scripts -p 'test_maplebar_updates.py' -v` for feed/identity tests. Before publishing, run the workflow manually against an existing `maplebar-v...` tag; manual dispatch verifies signing and retains the resulting artifact, but does not update any public feed. Verify the first download on an actual Mac, then publish a second, higher-build release and confirm Sparkle applies it with the app idle and after restart.
+3. Убедиться, что версия с локальным каналом и повышенным номером сборки находится в `main`, затем запустить сборку:
 
-The publisher refuses lower build numbers, different archives under the same release tag, changed source revisions, and concurrent feed overwrites. If publication stops after the ZIP is uploaded, rerun the same verified release; it checks the existing asset bytes and can advance a missing feed entry. If an installed version is faulty, publish a **new higher build** with the previously verified code rather than rewriting or downgrading an existing signed release.
+   ```sh
+   python3 "$HOME/Library/Application Support/MapleBar/Updates/runner.py" run
+   ```
 
-**Current limits:** This channel requires a publicly accessible update repository and signing credentials that are not present here. The code alone does not activate updates. Manual macOS installation, UI, full end-to-end Sparkle updating, and measured CPU/RAM are not yet verified.
+   Первый запуск создаёт отдельный checkout, собственный кеш и проверенный архив. Старое приложение продолжает работать. Сборщик не копирует скомпилированные продукты из каталога Codex и не зависит от его наличия.
+4. Один раз установить первый локально подготовленный клиент с этим публичным ключом. Сборки MapleBar 1.1.4 и ниже не содержат корня доверия нового канала и не могут принять его автоматически. Первую установку выполняют из доверенной локальной сборки; дальнейшие обновления принимает Sparkle.
+5. Включить фоновую проверку утверждённых версий:
+
+   ```sh
+   python3 "$HOME/Library/Application Support/MapleBar/Updates/runner.py" start
+   ```
+
+   LaunchAgent `com.romanfabiian.maplebar.local-updates` проверяет `main` при входе и каждые 15 минут. У него фоновый приоритет. Проверка не запускает сборку для каждого commit: нужна новая стабильная версия и номер сборки выше опубликованного.
+
+Создайте защищённую резервную копию `signing-key` отдельно от checkout. Она не должна попадать в Git, чат, публичные артефакты или GitHub Actions secrets. Без исходного ключа установленный клиент не примет новый ключ автоматически.
+
+## Обычная работа через ChatGPT и GitHub
+
+Обычный чат готовит изменения файлов; их сохраняют в `main` доступным способом GitHub. Специальный Codex-процесс на Mac для этого не нужен. Когда версия готова к выпуску, в том же утверждённом состоянии задают, например:
+
+```text
+MARKETING_VERSION=1.2.1
+BUILD_NUMBER=186
+```
+
+В `version.env` допустимы эти два присваивания и комментарии. Повторные поля, shell-команды и нестабильные номера не принимаются. Номер сборки увеличивается даже при выпуске прежнего кода для восстановления.
+
+Сборщик последовательно выполняет:
+
+1. Получение только `main` из закреплённого приватного репозитория. Локальные изменения и неожиданный origin останавливают работу.
+2. `make check`, `./Scripts/test.sh --direct-workers 4` и проверки политик релиза.
+3. Release-сборку для родной архитектуры Mac, проверки пакета и настоящие тесты установки Sparkle на временных приложениях.
+4. Проверку идентичности готового приложения, подпись архива и ленты отдельным ключом.
+5. Повторную сверку текущей `main`, загрузку и проверку публичного архива, атомарное обновление подписанной ленты.
+
+Если Mac работает от батареи или сообщает серьёзный перегрев, тяжёлая работа откладывается. Перед новой сборкой нужно не менее 8 ГиБ свободного места. Одновременно работает один сборщик. При ошибке та же ревизия повторяется не чаще раза в час. Уже проверенный архив сохраняется с подтверждением проверок и повторно используется после сетевого сбоя; другие байты под тем же тегом запрещены.
+
+## Кнопка «Обновить» и настройки
+
+⌘R обновляет данные использования и вызывает существующий Sparkle-контроллер. Нажатия во время активной проверки объединяются. Установка проходит через стандартный интерфейс Sparkle; он скачивает, проверяет, заменяет приложение и перезапускает его. Пока приложение завершает работу, новый refresh не начинается.
+
+Обновляется только bundle MapleBar. UserDefaults, настройки провайдеров и каталоги данных остаются на месте. Сохранённый выбор автоматических проверок и установок не сбрасывается. Preview/debug-сборки не получают этот канал; приложение должно быть явно собрано с `MAPLEBAR_LOCAL_UPDATES=1` и правильным публичным ключом.
+
+## Проверка состояния и восстановление
+
+```sh
+python3 "$HOME/Library/Application Support/MapleBar/Updates/runner.py" status
+python3 "$HOME/Library/Application Support/MapleBar/Updates/runner.py" run --retry
+python3 "$HOME/Library/Application Support/MapleBar/Updates/runner.py" stop
+```
+
+`status.json` содержит этап, версии и последнюю ошибку. Закрытый журнал конкретной сборки лежит в `Updates/releases/<build>-<commit>/build.log`. `--retry` снимает только задержку повторной попытки, сохраняя все проверки. `stop` отключает собственный LaunchAgent, не удаляя ключ, архивы или настройки приложения.
+
+Если тесты, подпись, исходники или сеть не прошли проверку, лента не продвигается и установленная версия остаётся доступной. Для исправления уже выпущенной версии возвращают проверенный код в `main` с **новым, большим** номером сборки. Нельзя переписывать старый архив или понижать номер.
+
+Проверки разработчика:
+
+```sh
+python3 -m unittest discover -s Scripts -p 'test_maplebar_local_updates.py' -v
+python3 -m unittest discover -s .github/scripts -p 'test_maplebar_updates.py' -v
+python3 Scripts/test_maplebar_sparkle_install.py
+```
+
+Последняя команда выполняется на Mac после разрешения Sparkle SDK: настоящий установщик обновляет отдельное временное приложение и проверяет сохранение его тестовых настроек. Повреждённый архив и изменённая подписанная лента отвергаются; неправильный bundle ID отвергает публикатор до подписи. Рабочая MapleBar и её данные этим тестом не заменяются.
+
+Существующий Developer ID/Actions workflow остаётся отдельным необязательным путём. Локальный сборщик не создаёт release-теги в приватном исходном репозитории и не запускает этот workflow. Публикация в публичном репозитории бинарников не включает в себя исходный приватный Git-репозиторий.
+
+См. [рекомендации безопасности Sparkle](https://sparkle-project.org/documentation/#3-segue-for-security-concerns) и [настройки подписанных лент](https://sparkle-project.org/documentation/customization/).

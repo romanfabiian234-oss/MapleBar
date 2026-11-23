@@ -25,6 +25,7 @@ APP_EXECUTABLE=MapleBar
 MENU_LAYOUT_TYPE_ID="${BUNDLE_ID}.menu-layout-item"
 SPARKLE_PUBLIC_KEY=""
 AUTO_UPDATES=false
+LOCAL_UPDATES=false
 MARKETING_VERSION=0.0.0
 BUILD_NUMBER=0
 FEED_URL=https://example.invalid/appcast.xml
@@ -49,6 +50,10 @@ assert plist.get("CFBundleExecutable") == "MapleBar"
 assert plist.get("CFBundleIdentifier") == "com.romanfabiian.maplebar.debug"
 assert plist.get("CFBundleDisplayName") == "MapleBar"
 assert plist.get("SUEnableAutomaticChecks") is False
+assert plist.get("MapleBarLocalUpdates") is False
+assert plist.get("SUVerifyUpdateBeforeExtraction") is True
+assert plist.get("SURequireSignedFeed") is False
+assert plist.get("SUSignedFeedFailureExpirationInterval") == 0
 declarations = plist.get("UTExportedTypeDeclarations")
 assert declarations == [{
     "UTTypeIdentifier": "com.romanfabiian.maplebar.debug.menu-layout-item",

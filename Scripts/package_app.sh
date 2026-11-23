@@ -285,6 +285,23 @@ FEED_URL=""
 SPARKLE_PUBLIC_KEY=""
 AUTO_CHECKS=false
 AUTO_UPDATES=false
+LOCAL_UPDATES=false
+if [[ "${MAPLEBAR_LOCAL_UPDATES:-0}" == "1" ]]; then
+  if [[ "${MAPLEBAR_RELEASE:-0}" == "1" || "$LOWER_CONF" != "release" || "$SIGNING_MODE" != "adhoc" ]]; then
+    echo "ERROR: The local channel requires a separate ad-hoc release build." >&2
+    exit 1
+  fi
+  FEED_URL="https://raw.githubusercontent.com/romanfabiian234-oss/maplebar-updates/main/appcast.xml"
+  SPARKLE_PUBLIC_KEY="${MAPLEBAR_SPARKLE_PUBLIC_KEY:?Missing MapleBar local public key}"
+  if [[ "$SPARKLE_PUBLIC_KEY" == "AGCY8w5vHirVfGGDGc8Szc5iuOqupZSh9pMj/Qs67XI=" ]] ||
+      ! python3 -c 'import base64,sys; assert len(base64.b64decode(sys.argv[1], validate=True)) == 32' "$SPARKLE_PUBLIC_KEY" 2>/dev/null; then
+    echo "ERROR: The local channel requires a valid, independent Ed25519 key." >&2
+    exit 1
+  fi
+  LOCAL_UPDATES=true
+  AUTO_CHECKS=true
+  AUTO_UPDATES=true
+fi
 if [[ "${MAPLEBAR_RELEASE:-0}" == "1" ]]; then
   if [[ -z "${APP_IDENTITY:-}" || "${APP_IDENTITY}" == "Developer ID Application: Peter Steinberger (Y5PE65HELJ)" ]]; then
     echo "ERROR: MapleBar requires an explicit, fork-owned Developer ID." >&2
@@ -414,6 +431,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>SUPublicEDKey</key><string>${SPARKLE_PUBLIC_KEY}</string>
     <key>SUEnableAutomaticChecks</key><${AUTO_CHECKS}/>
     <key>SUAutomaticallyUpdate</key><${AUTO_UPDATES}/>
+    <key>MapleBarLocalUpdates</key><${LOCAL_UPDATES}/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><${LOCAL_UPDATES}/>
+    <key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
     <key>CodexBuildTimestamp</key><string>${BUILD_TIMESTAMP}</string>
     <key>CodexGitCommit</key><string>${GIT_COMMIT}</string>
     <key>CodexBarTeamID</key><string>${APP_TEAM_ID}</string>
