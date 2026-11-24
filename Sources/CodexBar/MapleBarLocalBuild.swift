@@ -116,13 +116,11 @@ enum MapleBarLocalBuild {
         running: (URL) -> Bool,
         launch: () -> Bool) -> Request
     {
+        // Other Macs, previews and unrelated channels remain download-only.
         guard let config = self.read(Config.self, at: root.appendingPathComponent("config.json")),
               config.publicKey == publicKey,
               config.source == "romanfabiian234-oss/mausebot-bar",
-              config.updates == "romanfabiian234-oss/maplebar-updates" else {
-            // Other Macs, previews and unrelated channels remain download-only.
-            return .finished(.checkPublished)
-        }
+              config.updates == "romanfabiian234-oss/maplebar-updates" else { return .finished(.checkPublished) }
         let previous = self.snapshot(at: root)
         if let installedBuild, let publishedBuild = previous?.publishedBuild, publishedBuild > installedBuild {
             return .finished(.checkPublished)
@@ -140,19 +138,26 @@ enum MapleBarLocalBuild {
     {
         let root = self.root
         let request = await Task.detached(priority: .utility) {
-            self.request(root: root, publicKey: publicKey, installedBuild: installedBuild,
-                         running: self.workerRunning, launch: self.kickstart)
+            self.request(
+                root: root,
+                publicKey: publicKey,
+                installedBuild: installedBuild,
+                running: self.workerRunning,
+                launch: self.kickstart)
         }.value
         let previous: Snapshot?
         switch request {
         case let .finished(outcome): return outcome
         case let .watching(snapshot): previous = snapshot
         }
-        return await self.watch(previous: previous, sample: {
-            await Task.detached(priority: .utility) {
-                (self.snapshot(at: root), self.workerRunning(at: root))
-            }.value
-        }, progress: progress)
+        return await self.watch(
+            previous: previous,
+            sample: {
+                await Task.detached(priority: .utility) {
+                    (self.snapshot(at: root), self.workerRunning(at: root))
+                }.value
+            },
+            progress: progress)
     }
 
     static func watch(
@@ -176,7 +181,7 @@ enum MapleBarLocalBuild {
             if let snapshot {
                 let fresh = snapshot.isNewerThan(previous)
                 sawFreshStatus = sawFreshStatus || fresh
-                if (fresh || (snapshot.isActive && running)), snapshot != displayed {
+                if fresh || (snapshot.isActive && running), snapshot != displayed {
                     displayed = snapshot
                     await progress(snapshot)
                 }
