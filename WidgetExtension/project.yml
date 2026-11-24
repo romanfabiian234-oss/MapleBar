@@ -1,4 +1,4 @@
-name: CodexBarWidgetExtension
+name: MapleBarWidgetExtension
 options:
   deploymentTarget:
     macOS: "14.0"
@@ -6,7 +6,7 @@ packages:
   CodexBar:
     path: ..
 targets:
-  CodexBarWidgetExtension:
+  MapleBarWidgetExtension:
     type: app-extension
     platform: macOS
     deploymentTarget: "14.0"

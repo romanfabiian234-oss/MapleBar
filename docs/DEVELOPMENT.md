@@ -578,7 +578,7 @@ Pin order and workspace-specific `originHash` values do not affect the compariso
 resolve the widget workspace from the repository root and commit both resolved files together:
 
 ```bash
-xcodebuild -resolvePackageDependencies -project WidgetExtension/CodexBarWidgetExtension.xcodeproj
+xcodebuild -resolvePackageDependencies -project WidgetExtension/MapleBarWidgetExtension.xcodeproj
 ```
 
 The check names each drifted package and prints this repair command before packaging can fail with an out-of-date

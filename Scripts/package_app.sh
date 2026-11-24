@@ -538,7 +538,7 @@ strip_release_binary() {
 
 ensure_widget_extension_project() {
   local spec="$ROOT/WidgetExtension/project.yml"
-  local project_dir="$ROOT/WidgetExtension/CodexBarWidgetExtension.xcodeproj"
+  local project_dir="$ROOT/WidgetExtension/MapleBarWidgetExtension.xcodeproj"
   if [[ -f "$project_dir/project.pbxproj" ]]; then
     return
   fi
@@ -561,7 +561,7 @@ build_widget_extension() {
   ensure_widget_extension_project
 
   local derived_dir="$ROOT/.build/xcode-widget-extension-${LOWER_CONF}"
-  local project_dir="$ROOT/WidgetExtension/CodexBarWidgetExtension.xcodeproj"
+  local project_dir="$ROOT/WidgetExtension/MapleBarWidgetExtension.xcodeproj"
   local build_log="$derived_dir/xcodebuild.log"
   local timeout_seconds="${CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS:-900}"
   local archs="${ARCH_LIST[*]}"
@@ -573,7 +573,7 @@ build_widget_extension() {
   mkdir -p "$derived_dir"
   echo "Building MapleBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
   xcodebuild "${xcode_args[@]}" \
-    -scheme CodexBarWidgetExtension \
+    -scheme MapleBarWidgetExtension \
     -configuration "$xcode_conf" \
     -destination "generic/platform=macOS" \
     -derivedDataPath "$derived_dir" \

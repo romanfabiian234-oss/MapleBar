@@ -12,7 +12,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCE = Path('Sources/CodexBarCore/Resources/Acknowledgements.json')
 LOCKS = [Path('Package.resolved'), Path(
-    'WidgetExtension/CodexBarWidgetExtension.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved')]
+    'WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved')]
 # All resolved packages are intentional, including platform-conditional/transitive products.
 PACKAGES = {
     'commander': ('Commander', ['Peter Steinberger'], 'MIT', ['LICENSE']),
