@@ -139,4 +139,70 @@ struct MapleBarLocalBuildTests {
             #expect(MapleBarLocalBuild.snapshot(at: root) == nil)
         }
     }
+
+    private actor Samples {
+        var values: [(MapleBarLocalBuild.Snapshot?, Bool)]
+
+        init(_ values: [(MapleBarLocalBuild.Snapshot?, Bool)]) {
+            self.values = values
+        }
+
+        func next() -> (MapleBarLocalBuild.Snapshot?, Bool) {
+            self.values.count > 1 ? self.values.removeFirst() : self.values[0]
+        }
+    }
+
+    private func status(_ phase: String, at time: Double) -> MapleBarLocalBuild.Snapshot {
+        .init(phase: phase, updatedAt: time, publishedBuild: 186, step: nil, stepIndex: nil, stepTotal: nil)
+    }
+
+    @Test
+    @MainActor
+    func `watch ignores stale success and reports each stage once`() async {
+        let baseline = self.status("up-to-date", at: 1)
+        let testing = self.status("testing", at: 2)
+        let published = self.status("published", at: 3)
+        let samples = Samples([(baseline, true), (testing, true), (testing, true), (published, false)])
+        var displayed: [MapleBarLocalBuild.Snapshot] = []
+        let result = await MapleBarLocalBuild.watch(
+            previous: baseline, sample: { await samples.next() }, progress: { displayed.append($0) },
+            pollInterval: .zero, timeout: .seconds(2))
+        #expect(result == .checkPublished)
+        #expect(displayed == [testing, published])
+    }
+
+    @Test
+    @MainActor
+    func `watch rereads final status after lock release`() async {
+        let baseline = self.status("testing", at: 1)
+        let published = self.status("published", at: 2)
+        let samples = Samples([(baseline, false), (published, false)])
+        let result = await MapleBarLocalBuild.watch(
+            previous: baseline, sample: { await samples.next() }, progress: { _ in },
+            pollInterval: .zero, discoveryTimeout: .zero, timeout: .seconds(2))
+        #expect(result == .checkPublished)
+    }
+
+    @Test(arguments: ["failed", "deferred-power-or-heat", "retry-later"])
+    @MainActor
+    func `watch returns current failure rather than old success`(phase: String) async {
+        let baseline = self.status("published", at: 1)
+        let failed = self.status(phase, at: 2)
+        let samples = Samples([(baseline, true), (failed, false)])
+        let result = await MapleBarLocalBuild.watch(
+            previous: baseline, sample: { await samples.next() }, progress: { _ in },
+            pollInterval: .zero, timeout: .seconds(2))
+        #expect(result == .stopped(phase))
+    }
+
+    @Test
+    @MainActor
+    func `watch reports missing result when worker exits without new status`() async {
+        let baseline = self.status("up-to-date", at: 1)
+        let samples = Samples([(baseline, false)])
+        let result = await MapleBarLocalBuild.watch(
+            previous: baseline, sample: { await samples.next() }, progress: { _ in },
+            pollInterval: .zero, discoveryTimeout: .zero, timeout: .seconds(2))
+        #expect(result == .stopped("worker-stopped"))
+    }
 }
