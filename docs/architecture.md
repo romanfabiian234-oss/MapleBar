@@ -26,7 +26,10 @@ app, core and release boundaries instead of creating a parallel agent or usage s
 The installed bundle contains `MapleBar`, `MapleBarCLI`, `MapleBarClaudeWatchdog` and
 `MapleBarWidget.appex`. The core, app, CLI and widget SwiftPM modules and resource bundle names retain upstream
 names for source compatibility. Two leaf helpers now use MapleBar SwiftPM target names;
-their source directories retain legacy paths until native verification. The app and its CLI use a separate profile and disable
+their source directories retain legacy paths until native verification.
+The shared resource resolver can read either `CodexBar_CodexBarCore.bundle` or
+`CodexBar_MapleBarCore.bundle`; the packaging script still produces the current
+CodexBarCore bundle until the core module itself is migrated. The app and its CLI use a separate profile and disable
 Keychain access. Git status does not establish which agent edited a file, costs are
 historical estimates, and cross-process update notifications are not supported.
 MapleBar has an independent local Sparkle update channel. Local signatures are not Apple Developer ID notarization; see [MapleBar updates](MAPLEBAR_UPDATES.md).
