@@ -26,9 +26,11 @@ The upstream GitHub release workflow is **not** the MapleBar publication procedu
 - The real WidgetKit extension is `MapleBar.app/Contents/PlugIns/MapleBarWidget.appex`,
   built by `WidgetExtension/MapleBarWidgetExtension.xcodeproj` using scheme
   `MapleBarWidgetExtension`.
-- Internal SwiftPM targets and resource bundles still use inherited `CodexBar*` names.
+- Core, app, CLI and widget SwiftPM targets and resource bundles still use inherited
+  `CodexBar*` names. The `MapleBarClaudeWatchdog` and `MapleBarClaudeWebProbe` leaf
+  targets now use fork-specific module names, but keep their legacy source paths.
   In particular, `CodexBar_CodexBarCore.bundle` remains required beside the helper CLI.
-  Do not rename these without migrating all imports, producers, readers and tests.
+  Do not rename the remaining modules without migrating imports, producers, readers and tests.
 - `Scripts/verify_packaged_app_launch.sh` checks packaged resources, CLI access and
   AppKit liveness with an isolated temporary home; it must not access real credentials.
 - Keep `Package.resolved` and the widget project's `Package.resolved` consistent.
