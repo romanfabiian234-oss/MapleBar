@@ -620,6 +620,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             _ = self.updater.updateStatus.isUpdateReady
             _ = self.updater.updateStatus.availableVersion
             _ = self.updater.updateStatus.isInstalling
+            _ = self.updater.updateStatus.localBuildMessage
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
