@@ -24,8 +24,9 @@ app, core and release boundaries instead of creating a parallel agent or usage s
   Normal debug/unverified builds cannot use that feed.
 
 The installed bundle contains `MapleBar`, `MapleBarCLI`, `MapleBarClaudeWatchdog` and
-`MapleBarWidget.appex`. The SwiftPM modules and resource bundle names retain their upstream
-names for source compatibility. The app and its CLI use a separate profile and disable
+`MapleBarWidget.appex`. The core, app, CLI and widget SwiftPM modules and resource bundle names retain upstream
+names for source compatibility. Two leaf helpers now use MapleBar SwiftPM target names;
+their source directories retain legacy paths until native verification. The app and its CLI use a separate profile and disable
 Keychain access. Git status does not establish which agent edited a file, costs are
 historical estimates, and cross-process update notifications are not supported.
 MapleBar has an independent local Sparkle update channel. Local signatures are not Apple Developer ID notarization; see [MapleBar updates](MAPLEBAR_UPDATES.md).
@@ -37,8 +38,8 @@ MapleBar has an independent local Sparkle update channel. Local signatures are n
 - `Sources/CodexBar`: state + UI (UsageStore, SettingsStore, StatusItemController, menus, icon rendering).
 - `Sources/CodexBarWidget`: WidgetKit extension wired to the shared snapshot.
 - `Sources/CodexBarCLI`: bundled CLI for `codexbar` usage/status output.
-- `Sources/CodexBarClaudeWatchdog`: helper process for stable Claude CLI PTY sessions.
-- `Sources/CodexBarClaudeWebProbe`: CLI helper to diagnose Claude web fetches.
+- `Sources/CodexBarClaudeWatchdog`: source path of the `MapleBarClaudeWatchdog` SwiftPM helper, used for stable Claude CLI PTY sessions.
+- `Sources/CodexBarClaudeWebProbe`: source path of the `MapleBarClaudeWebProbe` SwiftPM helper for Claude web diagnostics.
 
 ## Entry points
 - `MapleBarApp`: SwiftUI keepalive + Settings scene.
