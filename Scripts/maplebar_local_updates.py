@@ -305,7 +305,7 @@ def run_worker(root, force=False):
             sha = capture(["git", "rev-parse", "HEAD"], checkout)
             version, build = version_info(checkout / "version.env")
             report("checking", sourceCommit=sha, version=version, build=build, step=None,
-                   stepIndex=0, stepTotal=5, completedChecks=[], reusedChecks=[], buildJobs=None)
+                   stepIndex=0, stepTotal=5, completedChecks=[], reusedChecks=[], buildJobs=None, testImpact=None)
             feedlib = module(root / "feed.py", "maplebar_feed")
             artifact = module(root / "artifact.py", "maplebar_artifact")
             target = feedlib.gh_json(f"repos/{UPDATES}", None)
@@ -357,7 +357,15 @@ def run_worker(root, force=False):
                 package_env = dict(test_env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
                                    MAPLEBAR_SPARKLE_PUBLIC_KEY=public_key, ARCHES=architecture)
                 context = validation_context(sha, fingerprint, test_env)
-                report("testing", buildJobs=jobs)
+                impact = {"mode": "full", "testTargets": [], "reason": "No verified baseline"}
+                baseline = state.get("publishedCommit")
+                if isinstance(baseline, str) and re.fullmatch(r"[0-9a-f]{40}", baseline):
+                    try:
+                        impact = json.loads(capture([sys.executable, "Scripts/maplebar_test_impact.py",
+                                                     baseline, "--head", sha], checkout, env, timeout=120))
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                        impact = {"mode": "full", "testTargets": [], "reason": "Impact analysis unavailable"}
+                report("testing", buildJobs=jobs, testImpact=impact)
                 steps = [
                     ("make check", ["make", "check"], env, 3600),
                     ("full-tests-workers-4", ["./Scripts/test.sh", "--direct-workers", "4"], test_env, 14400),
