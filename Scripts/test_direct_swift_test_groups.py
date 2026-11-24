@@ -348,6 +348,36 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
                         self.assertEqual(prepare.call_args.args[1], serial_groups)
                         serial.assert_not_called()
 
+    def test_impact_selection_and_shadow_preserve_expected_inventory(self):
+        selections = [runner.TestSelection(name, f"^{name}/", name) for name in [
+            "AlphaTests.One", "AlphaTests.Two", "BetaTests.One", "GammaTests.One"]]
+        for mode, target, expected in [
+            ("focused", "BetaTests", ["BetaTests.One"]),
+            ("focused", "AbsentTests", [item.name for item in selections]),
+            ("shadow", "BetaTests", ["BetaTests.One", "AlphaTests.One", "AlphaTests.Two", "GammaTests.One"]),
+        ]:
+            with self.subTest(mode=mode, target=target):
+                executed = []
+                def run_serial(group, timeout, command):
+                    executed.extend(item.name for item in group)
+                    return 0
+
+                with patch.object(runner, "containment_support_error", return_value=None), \
+                        patch.object(runner, "swift_test_list", return_value=selections), \
+                        patch.object(runner, "append_github_summary"), patch("sys.stdout", io.StringIO()), \
+                        patch.object(runner.sys, "argv", ["test.sh", "--group-size", "1",
+                                     "--impact-mode", mode, "--impact-target", target]), \
+                        patch.object(runner, "run_group", side_effect=run_serial):
+                    self.assertEqual(runner.main(), 0)
+                self.assertEqual(executed, expected)
+
+    def test_impact_mode_rejects_group_limit_before_discovery(self):
+        with patch.object(runner.sys, "argv", ["test.sh", "--impact-mode", "focused",
+                          "--impact-target", "AlphaTests", "--limit-groups", "1"]), \
+                patch.object(runner, "swift_test_list") as discover, patch("sys.stderr", io.StringIO()):
+            self.assertEqual(runner.main(), 2)
+            discover.assert_not_called()
+
     def run_mock_pool(self, codes, group_size=1, retry=True, group_count=1, output=b""):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -367,6 +397,8 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
     def test_non_utf8_test_output_does_not_replace_success(self):
         result, records, calls = self.run_mock_pool([0], output=b"synthetic diagnostic: \xff\n")
         self.assertEqual((result, records[0]["code"], calls), (0, 0, 1))
+        self.assertEqual(records[0]["groupIndex"], 0)
+        self.assertGreaterEqual(records[0]["seconds"], 0)
 
     def test_pool_stops_queued_groups_after_unrecovered_failure(self):
         for retry, codes, attempts in [(False, [42, 0, 0], 1), (True, [42, 42, 0, 0], 2)]:
