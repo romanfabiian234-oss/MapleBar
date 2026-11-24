@@ -16,6 +16,20 @@ import ci_swift_test_by_suite as runner
 from direct_swift_test_groups import InventoryMismatch, checked, pool_timeout, prepare_runtime, run_pool, run_worker, runtime_environment, selected_tests, xctest_inventory
 
 
+class DiscoveryJobLimitTests(unittest.TestCase):
+    def test_local_build_job_limit_preserves_full_test_discovery(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runner.discovery_command(["swift"]), ["swift", "test", "list"])
+            for jobs in ("1", "3", "6", "8"):
+                os.environ["MAPLEBAR_LOCAL_BUILD_JOBS"] = jobs
+                self.assertEqual(runner.discovery_command(["swift"]),
+                                 ["swift", "test", "--jobs", jobs, "list"])
+            for jobs in ("0", "9", "-1", "2 3", ""):
+                os.environ["MAPLEBAR_LOCAL_BUILD_JOBS"] = jobs
+                with self.assertRaises(ValueError):
+                    runner.discovery_command(["swift"])
+
+
 class DiscoveryHomeCleanupTests(unittest.TestCase):
     def test_discovery_unmounts_toolchain_before_removing_home(self):
         home = None
