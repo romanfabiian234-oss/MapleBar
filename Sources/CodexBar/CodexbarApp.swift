@@ -320,7 +320,8 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
         default: snapshot.phase
         }
         let count = if let index = snapshot.stepIndex, let total = snapshot.stepTotal,
-                       index > 0, total == 5, index <= total {
+                       index > 0, total == 5, index <= total
+        {
             " · \(index)/\(total)"
         } else {
             ""
