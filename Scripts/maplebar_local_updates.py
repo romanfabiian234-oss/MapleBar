@@ -153,6 +153,70 @@ def defer_for_power(power, thermal, allow_battery=False):
     return not percentages or any(value > 100 for value in percentages) or min(percentages) <= 50
 
 
+def build_jobs(power, thermal, cpu_count):
+    # Limit parallel compiler tasks, not the verified four-worker test inventory.
+    cores = max(1, cpu_count or 2)
+    on_ac = "AC Power" in (power.splitlines() or [""])[0]
+    cap = 6 if on_ac and thermal == 0 else 3
+    if thermal != 0:
+        cap = 2
+    return min(cap, max(1, cores // 2))
+
+
+def validation_context(sha, fingerprint, env):
+    """Reuse completed gates only for the same source, worker and toolchain/environment."""
+    try:
+        commands = [
+            ["xcodebuild", "-version"],
+            ["xcrun", "--find", "swift"],
+            ["swift", "--version"],
+            ["xcrun", "--sdk", "macosx", "--show-sdk-path"],
+            ["xcrun", "--sdk", "macosx", "--show-sdk-version"],
+            ["sw_vers", "-buildVersion"],
+            ["node", "--version"],
+        ]
+        versions = [capture(command, env=env, timeout=30) for command in commands]
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+    if not all(versions):
+        return None
+    # Only a digest is persisted; never write environment values to the receipt.
+    inputs = [sha, fingerprint, sys.executable, sys.version, versions, sorted(env.items())]
+    return hashlib.sha256(json.dumps(inputs, ensure_ascii=True).encode()).hexdigest()
+
+
+def run_verified_checks(stage, checkout, sha, context, steps, log, resource_check, report):
+    """Checkpoint only successful non-artifact gates for an identical verification context."""
+    path = stage / "checks.json"
+    names = [name for name, _, _, _ in steps]
+    try:
+        previous = read_json(path, {})
+    except (ValueError, OSError):
+        previous = {}
+    completed = previous.get("completed", []) if isinstance(previous, dict) and context is not None \
+        and previous.get("context") == context else []
+    if not isinstance(completed, list) or completed != names[:len(completed)]:
+        completed = []
+    reused = list(completed)
+    for index, (name, arguments, environment, timeout) in enumerate(steps, 1):
+        resource_check()
+        report("testing", step=name, stepIndex=index, stepTotal=5,
+               stepStartedAt=time.time(), completedChecks=list(completed), reusedChecks=reused)
+        if name in reused:
+            print(f"[MapleBar] {index}/5 {name}: verified result reused", flush=True)
+            continue
+        print(f"[MapleBar] {index}/5 {name}", flush=True)
+        started = time.monotonic()
+        run_step(arguments, checkout, environment, log, timeout, resource_check)
+        if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
+            raise ValueError("Source changed during verification")
+        completed.append(name)
+        if context is not None:
+            atomic_json(path, {"context": context, "completed": completed})
+        print(f"[MapleBar] {name}: passed ({time.monotonic() - started:.1f}s)", flush=True)
+    return completed
+
+
 def run_step(arguments, checkout, env, log, timeout, resource_check=None):
     if resource_check:
         resource_check()
@@ -240,7 +304,8 @@ def run_worker(root, force=False):
             capture(["git", "merge", "--ff-only", "origin/main"], checkout)
             sha = capture(["git", "rev-parse", "HEAD"], checkout)
             version, build = version_info(checkout / "version.env")
-            report("checking", sourceCommit=sha, version=version, build=build)
+            report("checking", sourceCommit=sha, version=version, build=build, step=None,
+                   stepIndex=0, stepTotal=5, completedChecks=[], reusedChecks=[], buildJobs=None)
             feedlib = module(root / "feed.py", "maplebar_feed")
             artifact = module(root / "artifact.py", "maplebar_artifact")
             target = feedlib.gh_json(f"repos/{UPDATES}", None)
@@ -286,18 +351,32 @@ def run_worker(root, force=False):
                 env = {k: v for k, v in os.environ.items()
                        if not k.startswith(("GH_", "GITHUB_", "MAPLEBAR_", "CODEXBAR_"))}
                 env["GIT_TERMINAL_PROMPT"] = "0"
-                package_env = dict(env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
+                jobs = build_jobs(capture(["pmset", "-g", "batt"]),
+                                  int(capture([root / "keys-tool", "thermal"])), os.cpu_count())
+                test_env = dict(env, MAPLEBAR_LOCAL_BUILD_JOBS=str(jobs))
+                package_env = dict(test_env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
                                    MAPLEBAR_SPARKLE_PUBLIC_KEY=public_key, ARCHES=architecture)
+                context = validation_context(sha, fingerprint, test_env)
+                report("testing", buildJobs=jobs)
+                steps = [
+                    ("make check", ["make", "check"], env, 3600),
+                    ("full-tests-workers-4", ["./Scripts/test.sh", "--direct-workers", "4"], test_env, 14400),
+                    ("release-policy", [sys.executable, "-m", "unittest", "discover", "-s",
+                                        ".github/scripts", "-p", "test_*.py"], env, 600),
+                ]
                 log_path = stage / "build.log"
                 descriptor = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(descriptor, "w") as log:
-                    run_step(["make", "check"], checkout, env, log, 3600, check_resources)
-                    run_step(["./Scripts/test.sh", "--direct-workers", "4"], checkout, env, log, 14400, check_resources)
-                    run_step([sys.executable, "-m", "unittest", "discover", "-s", ".github/scripts", "-p", "test_*.py"],
-                             checkout, env, log, 600, check_resources)
-                    report("building")
+                    completed = run_verified_checks(stage, checkout, sha, context, steps, log, check_resources, report)
+                    report("building", step="package-smoke", stepIndex=4, stepStartedAt=time.time(),
+                           completedChecks=completed)
+                    print("[MapleBar] 4/5 package and verify the application", flush=True)
                     run_step(["./Scripts/package_app.sh", "release"], checkout, package_env, log, 7200, check_resources)
+                    report("building", step="sparkle-install", stepIndex=5, stepStartedAt=time.time(),
+                           completedChecks=[*completed, "package-smoke"])
+                    print("[MapleBar] 5/5 verify Sparkle installation", flush=True)
                     run_step([sys.executable, "Scripts/test_maplebar_sparkle_install.py"], checkout, env, log, 600, check_resources)
+                    report("building", completedChecks=expected_gates)
                 if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
                     raise ValueError("Source changed while it was being verified")
                 artifact.validate_app(checkout / "MapleBar.app", version, build, public_key, sha, architecture)
@@ -330,11 +409,13 @@ def run_worker(root, force=False):
             atomic_bytes(candidate, feedlib.appcast_with(original, info))
             capture([root / "sign_update", "--ed-key-file", root / "signing-key", candidate])
             capture([root / "sign_update", "--ed-key-file", root / "signing-key", "--verify", candidate])
-            report("publishing")
+            report("publishing", step=None, completedChecks=expected_gates)
+            print(f"[MapleBar] Publishing {version} (build {build})", flush=True)
             feedlib.publish_verified_artifact(
                 archive, info, candidate.read_bytes(), feed,
                 notes=f"Ed25519-signed local Mac build. Source commit {sha[:12]}. No paid Actions or notarization.")
             report("published", publishedBuild=build, publishedCommit=sha, error=None, failedCommit=None)
+            print(f"[MapleBar] Published {version} (build {build})", flush=True)
         except BuildDeferred:
             report("deferred-power-or-heat", error=None)
         except Exception as error:
