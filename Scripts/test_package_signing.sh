@@ -97,7 +97,7 @@ end = signer.index('\nNOTARYTOOL_OPTIONS=', start)
 archive_rules = signer[start:end]
 for arches, label in [('arm64', 'macos-arm64'), ('x86_64', 'macos-x86_64'),
                       ('arm64 x86_64', 'macos-universal')]:
-    env = dict(os.environ, ROOT=str(ROOT), APP_NAME='MapleBar',
+    env = dict(os.environ, ROOT=str(Path(sys.argv[1]).resolve().parent.parent), APP_NAME='MapleBar',
                MARKETING_VERSION='1.3.1', ARCHES=arches)
     command = ('source "$ROOT/Scripts/release_artifacts.sh"\n' + archive_rules +
                '\nprintf "%s|%s" "$ZIP_NAME" "$DSYM_ZIP"')
