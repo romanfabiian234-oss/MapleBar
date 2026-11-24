@@ -174,6 +174,8 @@ def dependency_context(checkout):
             return None
         if not workspace.is_file() or not checkouts.is_dir() or not artifacts.is_dir():
             return None
+        if workspace.stat().st_size > 1024 * 1024:
+            return None
         digest = hashlib.sha256(workspace.read_bytes())
         for dependency in sorted(checkouts.iterdir()):
             if dependency.is_symlink() or not dependency.is_dir():
@@ -247,6 +249,7 @@ def run_verified_checks(stage, checkout, sha, context, steps, log, resource_chec
                stepStartedAt=time.time(), completedChecks=list(completed), reusedChecks=reused)
         if name in reused:
             if not context_valid():
+                atomic_json(path, {"context": None, "completed": []})
                 raise ValueError("Dependency cache changed while reusing verification results")
             print(f"[MapleBar] {index}/5 {name}: verified result reused", flush=True)
             continue
@@ -440,6 +443,9 @@ def run_worker(root, force=False):
                     print("[MapleBar] 5/5 verify Sparkle installation", flush=True)
                     run_step([sys.executable, "Scripts/test_maplebar_sparkle_install.py"], checkout, env, log, 600, check_resources)
                     report("building", completedChecks=expected_gates)
+                if status.get("reusedChecks") and dependency_context(checkout) != dependencies:
+                    atomic_json(stage / "checks.json", {"context": None, "completed": []})
+                    raise ValueError("Dependency cache changed during packaging after verification reuse")
                 if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
                     raise ValueError("Source changed while it was being verified")
                 artifact.validate_app(checkout / "MapleBar.app", version, build, public_key, sha, architecture)
