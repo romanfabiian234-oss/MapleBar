@@ -148,36 +148,52 @@ enum MapleBarLocalBuild {
         case let .finished(outcome): return outcome
         case let .watching(snapshot): previous = snapshot
         }
-        let clock = ContinuousClock()
-        let started = clock.now
-        // A fetch can take two minutes; do not mistake its previous terminal status for this request.
-        let discoveryDeadline = started.advanced(by: .seconds(180))
-        let deadline = started.advanced(by: .seconds(8 * 60 * 60))
-        var latest: Snapshot?
-        while !Task.isCancelled, clock.now < deadline {
-            let (snapshot, running) = await Task.detached(priority: .utility) {
+        return await self.watch(previous: previous, sample: {
+            await Task.detached(priority: .utility) {
                 (self.snapshot(at: root), self.workerRunning(at: root))
             }.value
-            if let snapshot, snapshot.isNewerThan(previous) {
-                if snapshot != latest {
-                    latest = snapshot
+        }, progress: progress)
+    }
+
+    static func watch(
+        previous: Snapshot?,
+        sample: @Sendable () async -> (Snapshot?, Bool),
+        progress: @MainActor @Sendable (Snapshot) -> Void,
+        pollInterval: Duration = .seconds(2),
+        discoveryTimeout: Duration = .seconds(180),
+        timeout: Duration = .seconds(8 * 60 * 60)) async -> Outcome
+    {
+        let clock = ContinuousClock()
+        let started = clock.now
+        // A fetch can take two minutes; ignore the previous terminal status during discovery.
+        let discoveryDeadline = started.advanced(by: discoveryTimeout)
+        let deadline = started.advanced(by: timeout)
+        var displayed: Snapshot?
+        var sawFreshStatus = false
+        while !Task.isCancelled, clock.now < deadline {
+            let (snapshot, running) = await sample()
+            guard !Task.isCancelled else { break }
+            if let snapshot {
+                let fresh = snapshot.isNewerThan(previous)
+                sawFreshStatus = sawFreshStatus || fresh
+                if (fresh || (snapshot.isActive && running)), snapshot != displayed {
+                    displayed = snapshot
                     await progress(snapshot)
                 }
-                if let outcome = snapshot.outcome { return outcome }
-            } else if let snapshot, snapshot.isActive, running, latest == nil {
-                await progress(snapshot)
+                if fresh, let outcome = snapshot.outcome { return outcome }
             }
-            if !running, latest != nil || clock.now >= discoveryDeadline {
-                // A terminal report is atomically written before the worker releases its lock.
-                // Re-read once in case the first snapshot was taken just before that report.
-                let final = await Task.detached(priority: .utility) { self.snapshot(at: root) }.value
+            if !running, sawFreshStatus || clock.now >= discoveryDeadline {
+                // The worker writes terminal status before releasing its lock. Read again if the
+                // first snapshot preceded that write. Never interpret a stale success as current.
+                let (final, stillRunning) = await sample()
+                guard !Task.isCancelled else { break }
                 if let final, final.isNewerThan(previous), let outcome = final.outcome {
-                    await progress(final)
+                    if final != displayed { await progress(final) }
                     return outcome
                 }
-                return .stopped("worker-stopped")
+                if !stillRunning { return .stopped("worker-stopped") }
             }
-            do { try await Task.sleep(for: .seconds(2)) } catch { break }
+            do { try await Task.sleep(for: pollInterval) } catch { break }
         }
         // Monitoring expiry never kills a compiler or changes the release state.
         return .stopped("monitoring-ended")
