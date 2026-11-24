@@ -16,6 +16,7 @@ class InventoryTests(unittest.TestCase):
             content = {
                 "Package.swift": 'let target = "CodexBarCore"\n',
                 "Sources/A.swift": "@testable import CodexBarCore\n",
+                "Sources/Mixed.swift": 'import CodexBarCore\nlet path = "Sources/CodexBarCore"\n',
                 "Sources/B.swift": '#if canImport(CodexBarCore)\n#endif\n',
                 "Scripts/build.sh": 'echo CodexBar_CodexBarCore.bundle\n',
                 "Sources/C.swift": 'let value = CodexBarCoreResources.self\n',
@@ -27,17 +28,17 @@ class InventoryTests(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(text)
             subprocess.run(
-                ["git", "-C", tmp, "add", "Package.swift", "Sources/A.swift", "Sources/B.swift", "Scripts/build.sh", "Sources/C.swift", "docs/notes.md"],
+                ["git", "-C", tmp, "add", "Package.swift", "Sources/A.swift", "Sources/B.swift", "Sources/Mixed.swift", "Scripts/build.sh", "Sources/C.swift", "docs/notes.md"],
                 check=True,
             )
             before = {name: (root / name).read_bytes() for name in content}
             result = inventory(root)
             self.assertEqual(result["SwiftPM manifest"], ["Package.swift"])
-            self.assertEqual(result["swift imports"], ["Sources/A.swift"])
+            self.assertEqual(result["swift imports"], ["Sources/A.swift", "Sources/Mixed.swift"])
             self.assertEqual(result["conditional Swift imports"], ["Sources/B.swift"])
             self.assertEqual(result["resource bundle names"], ["Scripts/build.sh"])
             self.assertEqual(result["public symbols"], ["Sources/C.swift"])
-            self.assertEqual(result["other references (manual review)"], ["docs/notes.md"])
+            self.assertEqual(result["other references (manual review)"], ["Sources/Mixed.swift", "docs/notes.md"])
             self.assertEqual(before, {name: (root / name).read_bytes() for name in content})
 
     def test_rejects_non_swiftpm_repository(self):
