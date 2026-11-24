@@ -35,9 +35,9 @@ let package = Package(
         #if os(macOS)
         products.append(contentsOf: [
             .executable(name: "MapleBar", targets: ["CodexBar"]),
-            .executable(name: "MapleBarClaudeWatchdog", targets: ["CodexBarClaudeWatchdog"]),
+            .executable(name: "MapleBarClaudeWatchdog", targets: ["MapleBarClaudeWatchdog"]),
             .executable(name: "MapleBarWidget", targets: ["CodexBarWidget"]),
-            .executable(name: "MapleBarClaudeWebProbe", targets: ["CodexBarClaudeWebProbe"]),
+            .executable(name: "MapleBarClaudeWebProbe", targets: ["MapleBarClaudeWebProbe"]),
         ])
         #endif
 
@@ -182,7 +182,7 @@ let package = Package(
         #if os(macOS)
         targets.append(contentsOf: [
             .executableTarget(
-                name: "CodexBarClaudeWatchdog",
+                name: "MapleBarClaudeWatchdog",
                 dependencies: [],
                 path: "Sources/CodexBarClaudeWatchdog",
                 swiftSettings: [
@@ -217,7 +217,7 @@ let package = Package(
                     .enableUpcomingFeature("StrictConcurrency"),
                 ]),
             .executableTarget(
-                name: "CodexBarClaudeWebProbe",
+                name: "MapleBarClaudeWebProbe",
                 dependencies: ["CodexBarCore"],
                 path: "Sources/CodexBarClaudeWebProbe",
                 swiftSettings: [
