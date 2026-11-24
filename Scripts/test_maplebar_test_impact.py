@@ -1,6 +1,7 @@
 import unittest
+from types import SimpleNamespace
 
-from maplebar_test_impact import plan_tests
+from maplebar_test_impact import impact_arguments, partition_selections, plan_tests
 
 
 def target(name, kind="regular", path=None, dependencies=(), exclude=()):
@@ -51,6 +52,33 @@ class TestImpactTests(unittest.TestCase):
     def test_unknown_dependency_is_conservative(self):
         self.package["targets"][1]["dependencies"] = [{"byName": ["Unknown", None]}]
         self.assertEqual(plan_tests(self.package, ["Sources/App/Menu.swift"])["mode"], "full")
+
+
+class TestSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.selections = [SimpleNamespace(name=name) for name in
+                           ["AppTests.Example", "AppTests.top()", "AppTestsExtra.Example", "OtherTests.Suite"]]
+
+    def test_exact_module_selection_not_prefix_match(self):
+        affected, remaining = partition_selections(self.selections, ["AppTests"])
+        self.assertEqual(affected, self.selections[:2])
+        self.assertEqual(remaining, self.selections[2:])
+
+    def test_missing_or_invalid_module_falls_back_to_full(self):
+        for targets in ([], ["AppTests", "AbsentTests"], ["App.*"], [""]):
+            self.assertEqual(partition_selections(self.selections, targets), ([], self.selections))
+
+    def test_unknown_discovery_identity_forces_full(self):
+        selections = self.selections + [SimpleNamespace(name="Unknown")]
+        self.assertEqual(partition_selections(selections, ["AppTests"]), ([], selections))
+
+    def test_only_valid_advisory_plan_constructs_arguments(self):
+        plan = {"mode": "advisory", "testTargets": ["OtherTests", "AppTests", "AppTests"]}
+        self.assertEqual(impact_arguments(plan, "focused"),
+                         ["--impact-mode", "focused", "--impact-target", "AppTests",
+                          "--impact-target", "OtherTests"])
+        for invalid in (None, {"mode": "full"}, {"mode": "advisory", "testTargets": ["--limit-groups"]}):
+            self.assertEqual(impact_arguments(invalid, "focused"), [])
 
 
 if __name__ == "__main__":
