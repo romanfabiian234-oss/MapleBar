@@ -88,6 +88,9 @@ def main():
         parser.error("Use full Git commit SHAs (or HEAD for --head)")
     root = Path(__file__).resolve().parent.parent
     try:
+        current = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, timeout=30).decode().strip()
+        if args.head not in ("HEAD", current):
+            raise ValueError("The manifest must belong to the selected HEAD")
         changed = subprocess.check_output(
             ["git", "diff", "--name-only", "-z", "--no-renames", args.base, args.head, "--"],
             cwd=root, timeout=30).decode("utf-8").split("\0")
