@@ -79,6 +79,36 @@ class CheckpointTests(unittest.TestCase):
                 run(None)
                 self.assertEqual(called[-3:], ["lint", "tests", "policy"])
 
+    def test_dependency_change_invalidates_receipt_before_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            with patch.object(worker, "capture", side_effect=lambda args, *_: "sha" if args[1] == "rev-parse" else ""), \
+                 patch.object(worker, "run_step"):
+                worker.run_verified_checks(stage, stage, "sha", "context",
+                                           [("lint", ["lint"], {}, 1)], None,
+                                           lambda: None, lambda *_, **__: None)
+                with self.assertRaises(ValueError):
+                    worker.run_verified_checks(stage, stage, "sha", "context",
+                                               [("lint", ["lint"], {}, 1)], None,
+                                               lambda: None, lambda *_, **__: None,
+                                               context_valid=lambda: False)
+
+    def test_binary_dependency_change_invalidates_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build = root / ".build"
+            (build / "checkouts").mkdir(parents=True)
+            (build / "artifacts").mkdir()
+            (build / "workspace-state.json").write_text("{}")
+            binary = build / "artifacts" / "fixture"
+            binary.write_bytes(b"one")
+            original = worker.dependency_context(root)
+            self.assertIsNotNone(original)
+            binary.write_bytes(b"two")
+            self.assertNotEqual(original, worker.dependency_context(root))
+            (build / "workspace-state.json").unlink()
+            self.assertIsNone(worker.dependency_context(root))
+
     def test_dirty_source_never_creates_a_success_receipt(self):
         with tempfile.TemporaryDirectory() as directory:
             stage = Path(directory)
