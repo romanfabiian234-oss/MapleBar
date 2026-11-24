@@ -310,7 +310,8 @@ for list_delay in 0.25 1.1; do
   grep -Fq "test-list stderr marker" "${TEMP_DIR}/list-failure.log"
   [[ "$(wc -l < "${FAKE_SWIFT_LOG}")" -eq 1 ]]
   # Scheduling can push discovery past one second; only a positive duration is required.
-  awk '/- Discovery seconds:/ { positive = ($4 + 0) > 0 } END { exit !positive }' \
+  # Python formats decimals with a dot, regardless of the user's numeric locale.
+  LC_ALL=C awk '/- Discovery seconds:/ { positive = ($4 + 0) > 0 } END { exit !positive }' \
     "${TEMP_DIR}/list-failure.log"
   grep -Fq '| Discovered selections | `0` |' "${GITHUB_STEP_SUMMARY}"
 done
