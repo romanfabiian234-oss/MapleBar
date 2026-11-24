@@ -41,6 +41,11 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(result["other references (manual review)"], ["Sources/Mixed.swift", "docs/notes.md"])
             self.assertEqual(before, {name: (root / name).read_bytes() for name in content})
 
+    def test_core_source_path_is_explicit_in_manifest(self):
+        root = Path(__file__).resolve().parent.parent
+        manifest = (root / "Package.swift").read_text()
+        self.assertIn('path: "Sources/CodexBarCore"', manifest)
+
     def test_rejects_non_swiftpm_repository(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "Not a SwiftPM repository"):
