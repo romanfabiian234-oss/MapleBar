@@ -283,10 +283,12 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
         self.updateStatus.localBuildMessage = L("Checking for updates…")
         let installedBuild = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init)
         self.localBuildTask = Task { [weak self] in
-            let outcome = await MapleBarLocalBuild.run(publicKey: key, installedBuild: installedBuild) {
-                [weak self] snapshot in
-                self?.showLocalBuildProgress(snapshot)
-            }
+            let outcome = await MapleBarLocalBuild.run(
+                publicKey: key,
+                installedBuild: installedBuild,
+                progress: { [weak self] snapshot in
+                    self?.showLocalBuildProgress(snapshot)
+                })
             guard let self else { return }
             defer { self.localBuildTask = nil }
             guard !Task.isCancelled else { return }
