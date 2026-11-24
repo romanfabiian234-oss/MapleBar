@@ -93,7 +93,16 @@ enum MapleBarLocalBuild {
         process.standardError = FileHandle.nullDevice
         do {
             try process.run()
-            process.waitUntilExit()
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(15))
+            while process.isRunning, clock.now < deadline {
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            guard !process.isRunning else {
+                // Stop only the launchctl request, never the worker it may have started.
+                process.terminate()
+                return false
+            }
             return process.terminationStatus == 0
         } catch {
             return false
@@ -134,9 +143,10 @@ enum MapleBarLocalBuild {
             self.request(root: root, publicKey: publicKey, installedBuild: installedBuild,
                          running: self.workerRunning, launch: self.kickstart)
         }.value
-        guard case let .watching(previous) = request else {
-            if case let .finished(outcome) = request { return outcome }
-            return .stopped("launch-agent-unavailable")
+        let previous: Snapshot?
+        switch request {
+        case let .finished(outcome): return outcome
+        case let .watching(snapshot): previous = snapshot
         }
         let clock = ContinuousClock()
         let started = clock.now
