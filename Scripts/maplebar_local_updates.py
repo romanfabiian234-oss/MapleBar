@@ -422,9 +422,17 @@ def run_worker(root, force=False):
                     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                         impact = {"mode": "full", "testTargets": [], "reason": "Impact analysis unavailable"}
                 report("testing", buildJobs=jobs, testImpact=impact)
+                # Publication keeps the full release gate. Shadow mode measures candidate exclusions.
+                shadow_args = []
+                if isinstance(impact, dict) and impact.get("mode") == "advisory":
+                    targets = impact.get("testTargets")
+                    if isinstance(targets, list) and targets and all(
+                            isinstance(name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in targets):
+                        shadow_args = ["--impact-mode", "shadow", *[part for name in sorted(set(targets))
+                                       for part in ("--impact-target", name)]]
                 steps = [
                     ("make check", ["make", "check"], env, 3600),
-                    ("full-tests-workers-4", ["./Scripts/test.sh", "--direct-workers", "4"], test_env, 14400),
+                    ("full-tests-workers-4", ["./Scripts/test.sh", "--direct-workers", "4", *shadow_args], test_env, 14400),
                     ("release-policy", [sys.executable, "-m", "unittest", "discover", "-s",
                                         ".github/scripts", "-p", "test_*.py"], env, 600),
                 ]
