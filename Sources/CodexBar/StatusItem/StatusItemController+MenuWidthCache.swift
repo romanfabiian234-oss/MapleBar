@@ -62,6 +62,7 @@ extension StatusItemController {
             availableUpdateVersion: self.updater.updateStatus.availableVersion,
             isInstallingUpdate: self.updater.updateStatus.isInstalling,
             canCheckForUpdates: self.updater.isAvailable,
+            localBuildMessage: self.updater.updateStatus.localBuildMessage,
             includeContextualActions: includeContextualActions,
             pluginDashboardAvailable: pluginDashboardAvailable,
             codexWorkspacesMenuEnabled: codexWorkspacesMenuEnabled,
