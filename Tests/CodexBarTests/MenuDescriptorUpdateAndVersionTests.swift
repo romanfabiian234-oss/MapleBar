@@ -28,7 +28,29 @@ struct MenuDescriptorUpdateAndVersionTests {
             return label
         }
 
-        #expect(labels == [L("About CodexBar") + (version.isEmpty ? "" : " (v\(version))")])
+        let title = MapleBarIdentity.isMapleBar
+            ? L("About CodexBar").replacingOccurrences(of: "CodexBar", with: MapleBarIdentity.displayName)
+            : L("About CodexBar")
+        #expect(labels == [title + (version.isEmpty ? "" : " (v\(version))")])
+    }
+
+    @Test(arguments: [false, true], ["", "1.2.1"])
+    func `about label uses the installed app identity`(isMapleBar: Bool, version: String) {
+        let section = MenuDescriptor.metaSection(
+            updateReady: false,
+            versionText: version,
+            isMapleBar: isMapleBar)
+        let labels = section.entries.compactMap { entry -> String? in
+            guard case let .action(label, .about) = entry else { return nil }
+            return label
+        }
+
+        let expectedName = isMapleBar ? "MapleBar" : "CodexBar"
+        let unexpectedName = isMapleBar ? "CodexBar" : "MapleBar"
+        #expect(labels.count == 1)
+        #expect(labels.first?.contains(expectedName) == true)
+        #expect(labels.first?.contains(unexpectedName) == false)
+        #expect(labels.first?.hasSuffix(" (v\(version))") == !version.isEmpty)
     }
 
     @Test(arguments: [
