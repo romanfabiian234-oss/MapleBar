@@ -25,9 +25,9 @@ verify_distribution_policy() {
 
 # Allow building a universal binary if ARCHES is provided; default to universal (arm64 + x86_64).
 ARCHES_VALUE=${ARCHES:-"arm64 x86_64"}
-ZIP_NAME=$(codexbar_app_zip_name "$MARKETING_VERSION" "$ARCHES_VALUE")
-ZIP_NAME="${ZIP_NAME/CodexBar/MapleBar}"
-DSYM_ZIP=$(codexbar_dsym_zip_name "$MARKETING_VERSION" "$ARCHES_VALUE")
+ARCH_LABEL=$(codexbar_release_arch_label "$ARCHES_VALUE")
+ZIP_NAME="${APP_NAME}-${ARCH_LABEL}-${MARKETING_VERSION}.zip"
+DSYM_ZIP="${APP_NAME}-${ARCH_LABEL}-${MARKETING_VERSION}.dSYM.zip"
 
 NOTARYTOOL_OPTIONS=(--wait)
 case "${CODEXBAR_NOTARY_S3_ACCELERATION-1}" in
