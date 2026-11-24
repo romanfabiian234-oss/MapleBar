@@ -6,7 +6,14 @@ read_when:
   - Troubleshooting Keychain prompts in dev
 ---
 
-# CodexBar Development Guide
+# MapleBar Development Guide
+
+MapleBar ships its own app, CLI, widget, data and update channel. This document
+also describes inherited CodexBar internals; source directories, SwiftPM modules
+and some diagnostic names still retain their upstream identifiers. Those names
+must not be confused with the installed MapleBar bundle or its release identity.
+For releases, follow [the isolated MapleBar update process](MAPLEBAR_UPDATES.md)
+instead of the upstream release workflow.
 
 ## Quick Start
 
