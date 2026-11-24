@@ -635,7 +635,8 @@ struct MenuDescriptor {
         availableUpdateVersion: String? = nil,
         isInstallingUpdate: Bool = false,
         canCheckForUpdates: Bool = false,
-        versionText: String = AppVersion.shortVersion) -> Section
+        versionText: String = AppVersion.shortVersion,
+        isMapleBar: Bool = MapleBarIdentity.isMapleBar) -> Section
     {
         var entries: [Entry] = []
         if updateReady {
@@ -647,7 +648,12 @@ struct MenuDescriptor {
         } else if canCheckForUpdates {
             entries.append(.action(L("Check for Updates…"), .checkForUpdates))
         }
-        let aboutLabel = L("About CodexBar") + (versionText.isEmpty ? "" : " (v\(versionText))")
+        let localizedAbout = L("About CodexBar")
+        // Reuse the existing localized wording; only the product name changes.
+        let aboutTitle = isMapleBar
+            ? localizedAbout.replacingOccurrences(of: "CodexBar", with: MapleBarIdentity.displayName)
+            : localizedAbout
+        let aboutLabel = aboutTitle + (versionText.isEmpty ? "" : " (v\(versionText))")
         entries.append(contentsOf: [
             .action(L("Refresh"), .refresh),
             .action("Agent Monitor…", .openAgentMonitor),
