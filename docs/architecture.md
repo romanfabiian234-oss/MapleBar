@@ -34,6 +34,18 @@ Keychain access. Git status does not establish which agent edited a file, costs 
 historical estimates, and cross-process update notifications are not supported.
 MapleBar has an independent local Sparkle update channel. Local signatures are not Apple Developer ID notarization; see [MapleBar updates](MAPLEBAR_UPDATES.md).
 
+## Staged SwiftPM core rename
+
+The current `CodexBarCore` module still builds under its original name.
+`Scripts/maplebar_core_migrate.py` prepares a future `MapleBarCore` rename;
+its default run is **read-only** and lists the affected tracked files.
+It updates imports, SwiftPM and WidgetKit product references and resource-bundle
+consumers while retaining `Sources/CodexBarCore`, the public
+`CodexBarCoreResources` symbols and the legacy resource-bundle fallback.
+`--apply` is guarded to a clean PR-9 branch and does not commit or publish.
+Do not apply the migration to `main` or an installed app. Native package,
+widget, CLI and packaged-launch checks are required before committing the result.
+
 ## Upstream architecture
 
 ## Modules
