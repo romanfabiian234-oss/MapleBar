@@ -595,8 +595,17 @@ def cleanup_discovery_home(home: str) -> None:
     shutil.rmtree(home)
 
 
+def discovery_command(swift_command: list[str]) -> list[str]:
+    jobs = os.environ.get("MAPLEBAR_LOCAL_BUILD_JOBS")
+    if jobs is None:
+        return [*swift_command, "test", "list"]
+    if not re.fullmatch(r"[1-8]", jobs):
+        raise ValueError("MAPLEBAR_LOCAL_BUILD_JOBS must be between 1 and 8")
+    return [*swift_command, "test", "--jobs", jobs, "list"]
+
+
 def swift_test_list(swift_command: list[str], inventory: list[str] | None = None) -> list[TestSelection]:
-    command = [*swift_command, "test", "list"]
+    command = discovery_command(swift_command)
     # Listing loads test products, so it gets a private home like test execution.
     home = tempfile.mkdtemp(prefix="codexbar-test-discovery-")
     try:
