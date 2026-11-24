@@ -28,8 +28,7 @@ The installed bundle contains `MapleBar`, `MapleBarCLI`, `MapleBarClaudeWatchdog
 names for source compatibility. The app and its CLI use a separate profile and disable
 Keychain access. Git status does not establish which agent edited a file, costs are
 historical estimates, and cross-process update notifications are not supported.
-A signed, notarized MapleBar release and real-world update/rollback testing remain
-unverified; see [MapleBar updates](MAPLEBAR_UPDATES.md).
+MapleBar has an independent local Sparkle update channel. Local signatures are not Apple Developer ID notarization; see [MapleBar updates](MAPLEBAR_UPDATES.md).
 
 ## Upstream architecture
 
