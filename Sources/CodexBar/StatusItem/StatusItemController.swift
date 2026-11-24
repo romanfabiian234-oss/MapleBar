@@ -625,7 +625,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.observeUpdaterChanges()
-                self.invalidateMenus()
+                self.invalidateMenus(refreshOpenMenus: true)
             }
         }
     }
