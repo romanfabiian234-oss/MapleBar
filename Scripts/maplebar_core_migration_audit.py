@@ -36,17 +36,22 @@ def inventory(root: Path) -> dict[str, list[str]]:
         if "CodexBarCore" not in content:
             continue
         kinds = []
-        if IMPORT.search(content):
-            kinds.append("swift imports")
-        if CONDITIONAL.search(content):
-            kinds.append("conditional Swift imports")
-        if RESOURCE.search(content):
-            kinds.append("resource bundle names")
+        remaining = content
+        for regex, category in [
+            (IMPORT, "swift imports"),
+            (CONDITIONAL, "conditional Swift imports"),
+            (RESOURCE, "resource bundle names"),
+        ]:
+            if regex.search(remaining):
+                kinds.append(category)
+                remaining = regex.sub("", remaining)
         if relative == "Package.swift":
             kinds.append("SwiftPM manifest")
-        if re.search(r"\bCodexBarCoreResources\b", content):
+            remaining = remaining.replace("CodexBarCore", "")
+        if re.search(r"\bCodexBarCoreResources\b", remaining):
             kinds.append("public symbols")
-        if not kinds:
+            remaining = remaining.replace("CodexBarCoreResources", "")
+        if "CodexBarCore" in remaining:
             kinds.append("other references (manual review)")
         for kind in kinds:
             results[kind].append(relative)
