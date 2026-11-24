@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_BRANCH = "feature/maplebar-identity-1.3.1"
@@ -43,7 +44,7 @@ CONDITIONAL = re.compile(r"\bcanImport([ \t]*\([ \t]*)CodexBarCore(?=[ \t]*\))")
 QUALIFIED = re.compile(r"\bCodexBarCore(?=\.)")
 
 
-def git(root: Path, *args: str, input_text: str | None = None) -> str:
+def git(root: Path, *args: str, input_text: Optional[str] = None) -> str:
     return subprocess.check_output(
         ["git", "-C", str(root), *args],
         input=input_text,
