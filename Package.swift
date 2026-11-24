@@ -27,17 +27,17 @@ let package = Package(
     products: {
         var products: [Product] = [
             .library(name: "CodexBarCore", targets: ["CodexBarCore"]),
-            .executable(name: "CodexBarCLI", targets: ["CodexBarCLI"]),
+            .executable(name: "MapleBarCLI", targets: ["CodexBarCLI"]),
             // Offline adaptive-refresh replay harness. Keep the supporting library package-internal.
             .executable(name: "AdaptiveReplayCLI", targets: ["AdaptiveReplayCLI"]),
         ]
 
         #if os(macOS)
         products.append(contentsOf: [
-            .executable(name: "CodexBar", targets: ["CodexBar"]),
-            .executable(name: "CodexBarClaudeWatchdog", targets: ["CodexBarClaudeWatchdog"]),
-            .executable(name: "CodexBarWidget", targets: ["CodexBarWidget"]),
-            .executable(name: "CodexBarClaudeWebProbe", targets: ["CodexBarClaudeWebProbe"]),
+            .executable(name: "MapleBar", targets: ["CodexBar"]),
+            .executable(name: "MapleBarClaudeWatchdog", targets: ["CodexBarClaudeWatchdog"]),
+            .executable(name: "MapleBarWidget", targets: ["CodexBarWidget"]),
+            .executable(name: "MapleBarClaudeWebProbe", targets: ["CodexBarClaudeWebProbe"]),
         ])
         #endif
 

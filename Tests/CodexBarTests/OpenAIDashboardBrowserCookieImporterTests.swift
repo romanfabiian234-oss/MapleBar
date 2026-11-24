@@ -47,28 +47,28 @@ private final class CookieOperationLog: @unchecked Sendable {
 }
 
 struct OpenAIDashboardBrowserCookieImporterTests {
-    @Test
-    func `profile denial names exact running component`() {
+    @Test(arguments: ["CodexBar", "MapleBar"])
+    func `profile denial names exact running component`(brand: String) {
         let hint = OpenAIDashboardBrowserCookieImporter.browserProfileAccessHint(
             for: .chrome,
             issue: .accessDenied,
-            processName: "CodexBarCLI",
-            executablePath: "/Applications/CodexBar.app/Contents/Helpers/CodexBarCLI")
+            processName: "\(brand)CLI",
+            executablePath: "/Applications/\(brand).app/Contents/Helpers/\(brand)CLI")
 
         #expect(hint.contains("macOS denied Chrome profile access"))
-        #expect(hint.contains("CodexBarCLI (/Applications/CodexBar.app/Contents/Helpers/CodexBarCLI)"))
+        #expect(hint.contains("\(brand)CLI (/Applications/\(brand).app/Contents/Helpers/\(brand)CLI)"))
         #expect(hint.contains("Full Disk Access"))
     }
 
-    @Test
-    func `profile denial names app bundle for menu refresh`() {
+    @Test(arguments: ["CodexBar", "MapleBar"])
+    func `profile denial names app bundle for menu refresh`(brand: String) {
         let hint = OpenAIDashboardBrowserCookieImporter.browserProfileAccessHint(
             for: .chrome,
             issue: .accessDenied,
-            processName: "CodexBar",
-            executablePath: "/Applications/CodexBar.app/Contents/MacOS/CodexBar")
+            processName: brand,
+            executablePath: "/Applications/\(brand).app/Contents/MacOS/\(brand)")
 
-        #expect(hint.contains("CodexBar.app (/Applications/CodexBar.app)"))
+        #expect(hint.contains("\(brand).app (/Applications/\(brand).app)"))
     }
 
     @Test

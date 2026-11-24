@@ -354,7 +354,7 @@ final class CLIEntryTests: XCTestCase {
 
         let executableURL = installURL.appendingPathComponent("CodexBarCLI")
         try FileManager.default.copyItem(
-            at: TestBuildProducts.executableURL(named: "CodexBarCLI"), to: executableURL)
+            at: TestBuildProducts.executableURL(named: "MapleBarCLI"), to: executableURL)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executableURL.path)
         try "8.7.6\n".write(
             to: installURL.appendingPathComponent("VERSION"),
@@ -968,7 +968,7 @@ extension CLIEntryTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let process = Process()
-        process.executableURL = TestBuildProducts.executableURL(named: "CodexBarCLI")
+        process.executableURL = TestBuildProducts.executableURL(named: "MapleBarCLI")
         process.arguments = arguments
         process.environment = ProcessInfo.processInfo.environment.merging([
             "HOME": home.path,

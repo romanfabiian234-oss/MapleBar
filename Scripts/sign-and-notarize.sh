@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The SwiftPM dSYM remains CodexBar until source target modules are migrated.
-APP_NAME="CodexBar"
+APP_NAME="MapleBar"
 APP_BUNDLE="MapleBar.app"
 APP_EXECUTABLE="MapleBar"
 if [[ -z "${APP_IDENTITY:-}" || "$APP_IDENTITY" == "Developer ID Application: Peter Steinberger (Y5PE65HELJ)" ]]; then

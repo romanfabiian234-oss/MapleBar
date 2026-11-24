@@ -54,13 +54,13 @@ only its main executable and SwiftPM resources. The template must use this check
 Run these commands in the diagnostic checkout; no command launches or overwrites the installed app:
 
 ```sh
-swift build --configuration debug --jobs 2 --product CodexBar
+swift build --configuration debug --jobs 2 --product MapleBar
 diagnostic_bin_dir="$(swift build --configuration debug --show-bin-path)"
 mkdir -p .build/control-center-diagnostic
 codesign -d --entitlements :- /Applications/CodexBar.app \
   > .build/control-center-diagnostic/entitlements.plist 2>/dev/null
 ditto /Applications/CodexBar.app .build/control-center-diagnostic/CodexBar.app
-cp "$diagnostic_bin_dir/CodexBar" .build/control-center-diagnostic/CodexBar.app/Contents/MacOS/CodexBar
+cp "$diagnostic_bin_dir/MapleBar" .build/control-center-diagnostic/CodexBar.app/Contents/MacOS/CodexBar
 install_name_tool -add_rpath '@executable_path/../Frameworks' \
   .build/control-center-diagnostic/CodexBar.app/Contents/MacOS/CodexBar
 for bundle in "$diagnostic_bin_dir"/*.bundle; do

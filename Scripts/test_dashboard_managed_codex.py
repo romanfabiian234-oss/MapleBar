@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic CLI/HTTP dashboard regression; requires a local debug CodexBarCLI build."""
+"""Synthetic CLI/HTTP dashboard regression; requires a local debug MapleBarCLI build."""
 
 import json
 import pathlib
@@ -121,9 +121,9 @@ def verify(binary, root):
 
 
 def main():
-    binaries = list(pathlib.Path(".build").glob("*/debug/CodexBarCLI"))
+    binaries = list(pathlib.Path(".build").glob("*/debug/MapleBarCLI"))
     if len(binaries) != 1:
-        raise SystemExit("Expected one local debug CodexBarCLI build.")
+        raise SystemExit("Expected one local debug MapleBarCLI build.")
     with tempfile.TemporaryDirectory(prefix="codex-dashboard-fixture-") as folder:
         # Keep Foundation's /var spelling; its fixture grants compare normalized URL paths.
         return verify(str(binaries[0].resolve()), pathlib.Path(folder))

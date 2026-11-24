@@ -14,9 +14,9 @@ fail() {
 }
 
 ARTIFACT="$(mktemp -d "${TMPDIR:-/tmp}/codexbar-claude-ownership.XXXXXX")"
-APP_BUNDLE="$ROOT/CodexBar.app"
-CLI="$APP_BUNDLE/Contents/Helpers/CodexBarCLI"
-APP="$APP_BUNDLE/Contents/MacOS/CodexBar"
+APP_BUNDLE="$ROOT/MapleBar.app"
+CLI="$APP_BUNDLE/Contents/Helpers/MapleBarCLI"
+APP="$APP_BUNDLE/Contents/MacOS/MapleBar"
 LIVE_TIMEOUT_SECONDS="${CODEXBAR_VERIFY_LIVE_TIMEOUT_SECONDS:-45}"
 
 write_source_snapshot() {
@@ -297,7 +297,7 @@ fi
 SECURITY_DESCENDANT_COUNT="$(wc -l <"$SECURITY_DESCENDANTS" | tr -d ' ')"
 
 # Claude can legitimately start its own MCP subprocesses; those owner-controlled tools may in turn use the macOS
-# `security` CLI (for example, GitHub tooling). Reject only a security descendant whose ancestry reaches CodexBarCLI
+# `security` CLI (for example, GitHub tooling). Reject only a security descendant whose ancestry reaches MapleBarCLI
 # without first crossing the installed `claude` owner boundary. A direct or shell-wrapped CodexBar reader therefore
 # fails, while Claude-owned descendants remain visible in the retained evidence without being misattributed.
 /usr/bin/awk -v root_pid="$CLI_PID" '
@@ -356,7 +356,7 @@ if ! rg -Fq "$LOG_CANARY" "$UNIFIED_LOG"; then
   fail "Unified-log visibility canary was not observable; zero events would not be meaningful."
 fi
 
-ATTRIBUTION_PATTERN="CodexBarCLI|\\($CLI_PID\\)|\\[$CLI_PID:|pid[=: ]+$CLI_PID"
+ATTRIBUTION_PATTERN="MapleBarCLI|\\($CLI_PID\\)|\\[$CLI_PID:|pid[=: ]+$CLI_PID"
 while read -r security_pid _; do
   [[ "$security_pid" =~ ^[0-9]+$ ]] || continue
   ATTRIBUTION_PATTERN+="|\\($security_pid\\)|\\[$security_pid:|pid[=: ]+$security_pid"
@@ -416,7 +416,7 @@ if [[ "$LIVE_PROVIDER" != "claude" || "$LIVE_SOURCE" != "claude" || "$LIVE_USAGE
   fail "Live app Auto did not safely fall back to the Claude owner CLI; see $STDOUT"
 fi
 if [[ "$UNOWNED_SECURITY_DESCENDANT_COUNT" -ne 0 ]]; then
-  fail "CodexBarCLI launched /usr/bin/security outside the Claude owner subtree; see $UNOWNED_SECURITY_DESCENDANTS"
+  fail "MapleBarCLI launched /usr/bin/security outside the Claude owner subtree; see $UNOWNED_SECURITY_DESCENDANTS"
 fi
 if [[ "$ATTRIBUTED_EVENT_COUNT" -ne 0 ]]; then
   fail "Live fetch emitted attributable prompt/authorization events; see $ATTRIBUTED_EVENTS"

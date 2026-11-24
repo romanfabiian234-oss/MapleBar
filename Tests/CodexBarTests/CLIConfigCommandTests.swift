@@ -343,7 +343,7 @@ struct CLIConfigCommandTests {
 
         // Drain both pipes while the child runs; waiting first can block its final stdout flush.
         let result = try await SubprocessRunner.run(
-            binary: TestBuildProducts.executableURL(named: "CodexBarCLI").path,
+            binary: TestBuildProducts.executableURL(named: "MapleBarCLI").path,
             arguments: ["config", "dump"] + (showSecrets ? ["--show-secrets"] : []),
             environment: environment,
             timeout: 15,

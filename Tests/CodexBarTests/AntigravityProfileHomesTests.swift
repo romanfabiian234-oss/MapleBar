@@ -21,7 +21,7 @@ struct AntigravityProfileHomesTests {
             ]]]
             try JSONSerialization.data(withJSONObject: config).write(to: configURL)
             let process = Process()
-            process.executableURL = TestBuildProducts.executableURL(named: "CodexBarCLI")
+            process.executableURL = TestBuildProducts.executableURL(named: "MapleBarCLI")
             process.arguments = ["cost", "--provider", "antigravity", "--json"]
             process.environment = [
                 "HOME": primary.root.path, "CFFIXED_USER_HOME": primary.root.path,

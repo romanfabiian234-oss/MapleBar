@@ -10,7 +10,7 @@ private nonisolated(unsafe) var globalChildPID: pid_t = 0
 private nonisolated(unsafe) var globalShouldTerminate: Int32 = 0
 
 private func usageAndExit() -> Never {
-    fputs("Usage: CodexBarClaudeWatchdog -- <binary> [args...]\n", stderr)
+    fputs("Usage: MapleBarClaudeWatchdog -- <binary> [args...]\n", stderr)
     Darwin.exit(WatchdogExitCode.usage)
 }
 

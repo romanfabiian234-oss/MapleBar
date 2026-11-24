@@ -170,7 +170,7 @@ struct CLIPluginConfigPreservationTests {
 
         func run(_ arguments: [String], acceptsNonZeroExit: Bool = false) async throws -> Data {
             let result = try await SubprocessRunner.run(
-                binary: TestBuildProducts.executableURL(named: "CodexBarCLI").path,
+                binary: TestBuildProducts.executableURL(named: "MapleBarCLI").path,
                 arguments: arguments,
                 environment: [
                     "PATH": "/usr/bin:/bin",
