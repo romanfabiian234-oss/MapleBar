@@ -26,6 +26,71 @@ artifact = load(ROOT / "Scripts/local-updates/artifact.py", "local_artifact")
 publisher = load(ROOT / ".github/scripts/maplebar_updates.py", "local_publisher")
 
 
+class CheckpointTests(unittest.TestCase):
+    def test_jobs_respect_power_thermal_and_cpu_limits(self):
+        ac = "Now drawing from 'AC Power'"
+        battery = "Now drawing from 'Battery Power'"
+        for power, thermal, cores, expected in [
+            (ac, 0, 10, 5), (ac, 0, 24, 6), (battery, 0, 10, 3),
+            (ac, 1, 10, 2), (battery, 1, 10, 2), (ac, 0, 1, 1),
+            (ac, 0, None, 1),
+        ]:
+            self.assertEqual(worker.build_jobs(power, thermal, cores), expected)
+
+    def test_verification_context_changes_with_source_environment_or_toolchain(self):
+        with patch.object(worker, "capture", return_value="toolchain"):
+            original = worker.validation_context("sha", "pipeline", {"PATH": "/bin"})
+            self.assertIsNotNone(original)
+            self.assertEqual(original, worker.validation_context("sha", "pipeline", {"PATH": "/bin"}))
+            self.assertNotEqual(original, worker.validation_context("new", "pipeline", {"PATH": "/bin"}))
+            self.assertNotEqual(original, worker.validation_context("sha", "new", {"PATH": "/bin"}))
+            self.assertNotEqual(original, worker.validation_context("sha", "pipeline", {"PATH": "/usr/bin"}))
+        with patch.object(worker, "capture", return_value="other toolchain"):
+            self.assertNotEqual(original, worker.validation_context("sha", "pipeline", {"PATH": "/bin"}))
+        with patch.object(worker, "capture", side_effect=OSError("unavailable")):
+            self.assertIsNone(worker.validation_context("sha", "pipeline", {}))
+
+    def test_retry_reuses_only_successful_gates_for_identical_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            steps = [(name, [name], {}, 1) for name in ("lint", "tests", "policy")]
+            called = []
+
+            def step(arguments, *_):
+                called.append(arguments[0])
+                if arguments[0] == "tests" and called == ["lint", "tests"]:
+                    raise RuntimeError("failed")
+
+            def run(context):
+                return worker.run_verified_checks(stage, stage, "sha", context, steps, None,
+                                                  lambda: None, lambda *_, **__: None)
+
+            with patch.object(worker, "capture", side_effect=lambda args, *_: "sha" if args[1] == "rev-parse" else ""), \
+                 patch.object(worker, "run_step", side_effect=step):
+                with self.assertRaises(RuntimeError):
+                    run("first")
+                self.assertEqual(worker.read_json(stage / "checks.json")["completed"], ["lint"])
+                self.assertEqual(run("first"), ["lint", "tests", "policy"])
+                self.assertEqual(called, ["lint", "tests", "tests", "policy"])
+                self.assertEqual(run("first"), ["lint", "tests", "policy"])
+                self.assertEqual(len(called), 4)
+                run("changed")
+                self.assertEqual(called[-3:], ["lint", "tests", "policy"])
+                run(None)
+                self.assertEqual(called[-3:], ["lint", "tests", "policy"])
+
+    def test_dirty_source_never_creates_a_success_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            with patch.object(worker, "capture", return_value=" M source.swift"), \
+                 patch.object(worker, "run_step"):
+                with self.assertRaises(ValueError):
+                    worker.run_verified_checks(stage, stage, "sha", "context",
+                                               [("lint", ["lint"], {}, 1)], None,
+                                               lambda: None, lambda *_, **__: None)
+            self.assertFalse((stage / "checks.json").exists())
+
+
 class LocalUpdatePolicyTests(unittest.TestCase):
     def test_launchd_path_uses_the_configured_python_for_subscripts(self):
         path = worker.dependency_path("/opt/homebrew/bin/gh", "/opt/homebrew/bin/node")
