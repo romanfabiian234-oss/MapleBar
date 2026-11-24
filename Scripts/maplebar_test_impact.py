@@ -6,6 +6,7 @@ runtime dependencies are not proven by SwiftPM's graph.
 """
 import argparse
 import json
+import sys
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
@@ -78,10 +79,39 @@ def plan_tests(package, changed_paths):
             "filter": "^(" + "|".join(re.escape(name) for name in selected) + r")\."}
 
 
+def partition_selections(selections, targets):
+    """Select whole discovered test modules; never silently accept an absent target."""
+    wanted = set(targets)
+    if not wanted or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in wanted):
+        return [], list(selections)
+    present = {selection.name.split(".", 1)[0] for selection in selections
+               if "." in selection.name}
+    if not wanted <= present or any("." not in selection.name for selection in selections):
+        return [], list(selections)
+    affected, remaining = [], []
+    for selection in selections:
+        (affected if selection.name.split(".", 1)[0] in wanted else remaining).append(selection)
+    return affected, remaining
+
+
+def impact_arguments(plan, mode):
+    """Only pass well-formed advisory plans to the existing test harness."""
+    if not isinstance(plan, dict) or plan.get("mode") != "advisory":
+        return []
+    targets = plan.get("testTargets")
+    if not isinstance(targets, list) or not targets or any(
+            not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+            for name in targets):
+        return []
+    return ["--impact-mode", mode, *[part for name in sorted(set(targets))
+                                    for part in ("--impact-target", name)]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", help="Full SHA of a verified baseline commit")
     parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--run", action="store_true", help="Run focused development tests (full fallback)")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.base) or (
             args.head != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", args.head)):
@@ -91,6 +121,7 @@ def main():
         current = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, timeout=30).decode().strip()
         if args.head not in ("HEAD", current):
             raise ValueError("The manifest must belong to the selected HEAD")
+        subprocess.check_call(["git", "merge-base", "--is-ancestor", args.base, current], cwd=root, timeout=30)
         changed = subprocess.check_output(
             ["git", "diff", "--name-only", "-z", "--no-renames", args.base, args.head, "--"],
             cwd=root, timeout=30).decode("utf-8").split("\0")
@@ -101,8 +132,12 @@ def main():
             result = {"mode": "full", "testTargets": [], "reason": "Working tree has uncommitted changes"}
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         result = {"mode": "full", "testTargets": [], "reason": "Could not establish declared dependencies"}
-    print(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2), flush=True)
+    if args.run:
+        return subprocess.call(["bash", str(root / "Scripts/test.sh"), "--direct-workers", "4",
+                                *impact_arguments(result, "focused")], cwd=root)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
