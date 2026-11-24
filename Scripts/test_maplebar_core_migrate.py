@@ -55,19 +55,19 @@ class CoreMigrationTests(unittest.TestCase):
         )
 
     def test_non_swift_test_fixtures_are_not_rewritten(self):
-        fixture = '"@testable import CodexBarCore\\n"'
+        fixture = '"@testable import CodexBarCore\n"'
         self.assertEqual(rewrite("Scripts/test_maplebar_core_migration_audit.py", fixture), fixture)
         self.assertEqual(rewrite("Scripts/test_maplebar_core_migrate.py", fixture), fixture)
 
     def test_generated_manifest_and_upstream_cli_archive_contract(self):
-        generator = "cat <<'SWIFT'\\nimport CodexBarCore\\nSWIFT\\n"
+        generator = "cat <<'SWIFT'\nimport CodexBarCore\nSWIFT\n"
         self.assertIn("import MapleBarCore", rewrite(
             "Scripts/regenerate-provider-manifests.sh", generator
         ))
         workflow = (
-            f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\\n'
-            f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\\n'
-            f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\\n'
+            f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\n'
+            f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\n'
+            f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\n'
         )
         updated = rewrite(".github/workflows/release-cli.yml", workflow)
         self.assertIn(f'"$BIN_DIR/{RESOURCE_NEW}.bundle"', updated)
@@ -91,11 +91,11 @@ class CoreMigrationTests(unittest.TestCase):
                 "WidgetExtension/project.yml": 'product: CodexBarCore\n',
                 "WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.pbxproj": 'productName = CodexBarCore;\n',
                 ".github/workflows/release-cli.yml": (
-                    f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\\n'
-                    f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\\n'
-                    f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\\n'
+                    f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\n'
+                    f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\n'
+                    f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\n'
                 ),
-                "Scripts/regenerate-provider-manifests.sh": "cat <<'SWIFT'\\nimport CodexBarCore\\nSWIFT\\n",
+                "Scripts/regenerate-provider-manifests.sh": "cat <<'SWIFT'\nimport CodexBarCore\nSWIFT\n",
                 "Sources/CodexBarCore/CodexBarCoreResources.swift": (
                     f'let names = ["{RESOURCE_OLD}", "{RESOURCE_NEW}"]\n'
                 ),
