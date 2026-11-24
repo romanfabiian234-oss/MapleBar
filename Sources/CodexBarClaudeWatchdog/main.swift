@@ -115,7 +115,7 @@ let spawnResult: Int32 = childArgv.withUnsafeBufferPointer { buffer in
 }
 
 guard spawnResult == 0, globalChildPID > 0 else {
-    fputs("CodexBarClaudeWatchdog: failed to spawn child: \(childBinary) (rc=\(spawnResult))\n", stderr)
+    fputs("MapleBarClaudeWatchdog: failed to spawn child: \(childBinary) (rc=\(spawnResult))\n", stderr)
     Darwin.exit(WatchdogExitCode.spawnFailed)
 }
 
