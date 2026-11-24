@@ -113,7 +113,7 @@ for target, source in [
     ('MapleBarClaudeWebProbe', 'Sources/CodexBarClaudeWebProbe'),
 ]:
     assert f'.executable(name: "{target}", targets: ["{target}"])' in manifest
-    declaration = f'.executableTarget(\\n                name: "{target}",'
+    declaration = f'.executableTarget(\n                name: "{target}",'
     assert declaration in manifest, f'Missing SwiftPM target {target}'
     settings = manifest.split(declaration, 1)[1].split('swiftSettings:', 1)[0]
     assert f'path: "{source}"' in settings, f'{target} source path changed unexpectedly'
