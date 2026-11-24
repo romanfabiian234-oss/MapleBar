@@ -163,7 +163,50 @@ def build_jobs(power, thermal, cpu_count):
     return min(cap, max(1, cores // 2))
 
 
-def validation_context(sha, fingerprint, env):
+def dependency_context(checkout):
+    """Return a bounded fingerprint of resolved dependencies, or disable reuse."""
+    build = checkout / ".build"
+    workspace = build / "workspace-state.json"
+    checkouts = build / "checkouts"
+    artifacts = build / "artifacts"
+    try:
+        if any(path.is_symlink() for path in (build, workspace, checkouts, artifacts)):
+            return None
+        if not workspace.is_file() or not checkouts.is_dir() or not artifacts.is_dir():
+            return None
+        digest = hashlib.sha256(workspace.read_bytes())
+        for dependency in sorted(checkouts.iterdir()):
+            if dependency.is_symlink() or not dependency.is_dir():
+                return None
+            head = capture(["git", "rev-parse", "HEAD"], dependency, timeout=15)
+            status = capture(["git", "status", "--porcelain", "--untracked-files=all"], dependency, timeout=15)
+            if any(line.startswith("??") for line in status.splitlines()):
+                return None
+            patch = subprocess.check_output(["git", "diff", "--binary", "HEAD", "--"], cwd=dependency, timeout=15)
+            digest.update(json.dumps([dependency.name, head, status]).encode())
+            digest.update(patch)
+        # Sparkle is a binary dependency. Detect changed cache bytes, not just a new lockfile.
+        remaining = 256 * 1024 * 1024
+        for path in sorted(artifacts.rglob("*")):
+            digest.update(str(path.relative_to(artifacts)).encode() + b"\0")
+            if path.is_symlink():
+                digest.update(os.readlink(path).encode() + b"\0")
+            elif path.is_file():
+                size = path.stat().st_size
+                remaining -= size
+                if remaining < 0:
+                    return None
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+            elif not path.is_dir():
+                return None
+        return digest.hexdigest()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def validation_context(sha, fingerprint, env, dependencies=None):
     """Reuse completed gates only for the same source, worker and toolchain/environment."""
     try:
         commands = [
@@ -181,11 +224,11 @@ def validation_context(sha, fingerprint, env):
     if not all(versions):
         return None
     # Only a digest is persisted; never write environment values to the receipt.
-    inputs = [sha, fingerprint, sys.executable, sys.version, versions, sorted(env.items())]
+    inputs = [sha, fingerprint, sys.executable, sys.version, versions, sorted(env.items()), dependencies]
     return hashlib.sha256(json.dumps(inputs, ensure_ascii=True).encode()).hexdigest()
 
 
-def run_verified_checks(stage, checkout, sha, context, steps, log, resource_check, report):
+def run_verified_checks(stage, checkout, sha, context, steps, log, resource_check, report, context_valid=lambda: True):
     """Checkpoint only successful non-artifact gates for an identical verification context."""
     path = stage / "checks.json"
     names = [name for name, _, _, _ in steps]
@@ -203,6 +246,8 @@ def run_verified_checks(stage, checkout, sha, context, steps, log, resource_chec
         report("testing", step=name, stepIndex=index, stepTotal=5,
                stepStartedAt=time.time(), completedChecks=list(completed), reusedChecks=reused)
         if name in reused:
+            if not context_valid():
+                raise ValueError("Dependency cache changed while reusing verification results")
             print(f"[MapleBar] {index}/5 {name}: verified result reused", flush=True)
             continue
         print(f"[MapleBar] {index}/5 {name}", flush=True)
@@ -212,7 +257,14 @@ def run_verified_checks(stage, checkout, sha, context, steps, log, resource_chec
             raise ValueError("Source changed during verification")
         completed.append(name)
         if context is not None:
-            atomic_json(path, {"context": context, "completed": completed})
+            if context_valid():
+                atomic_json(path, {"context": context, "completed": completed})
+            else:
+                # A cold resolution or changed cache invalidates prior checkpoint evidence.
+                atomic_json(path, {"context": None, "completed": []})
+                if reused:
+                    raise ValueError("Dependency cache changed after reusing verification results")
+                context = None
         print(f"[MapleBar] {name}: passed ({time.monotonic() - started:.1f}s)", flush=True)
     return completed
 
@@ -356,7 +408,8 @@ def run_worker(root, force=False):
                 test_env = dict(env, MAPLEBAR_LOCAL_BUILD_JOBS=str(jobs))
                 package_env = dict(test_env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
                                    MAPLEBAR_SPARKLE_PUBLIC_KEY=public_key, ARCHES=architecture)
-                context = validation_context(sha, fingerprint, test_env)
+                dependencies = dependency_context(checkout)
+                context = validation_context(sha, fingerprint, test_env, dependencies) if dependencies else None
                 impact = {"mode": "full", "testTargets": [], "reason": "No verified baseline"}
                 baseline = state.get("publishedCommit")
                 if isinstance(baseline, str) and re.fullmatch(r"[0-9a-f]{40}", baseline):
@@ -375,7 +428,9 @@ def run_worker(root, force=False):
                 log_path = stage / "build.log"
                 descriptor = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(descriptor, "w") as log:
-                    completed = run_verified_checks(stage, checkout, sha, context, steps, log, check_resources, report)
+                    completed = run_verified_checks(
+                        stage, checkout, sha, context, steps, log, check_resources, report,
+                        context_valid=lambda: dependency_context(checkout) == dependencies)
                     report("building", step="package-smoke", stepIndex=4, stepStartedAt=time.time(),
                            completedChecks=completed)
                     print("[MapleBar] 4/5 package and verify the application", flush=True)
