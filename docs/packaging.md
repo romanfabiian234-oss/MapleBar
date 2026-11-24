@@ -1,28 +1,52 @@
 ---
-summary: "Packaging, signing, and bundled CLI notes."
+summary: "MapleBar packaging, signing, bundled helpers and isolated update channel."
 read_when:
   - Packaging/signing builds
   - Updating bundle layout or CLI bundling
 ---
 
-# Packaging & signing
+# MapleBar packaging & signing
 
-## Scripts
-- `Scripts/package_app.sh`: builds host arch with ad-hoc signing by default; set `ARCHES="arm64 x86_64"` for universal. Verifies slices. Stable-certificate packaging requires explicit `CODEXBAR_SIGNING=identity` plus `APP_IDENTITY`.
-- The bundled Developer ID provisioning profile and CloudKit entitlements apply only to upstream-team release builds. An alternate resolved `APP_TEAM_ID` retains its matching app/widget groups without that upstream profile; direct callers remain responsible for selecting a team consistent with their identity.
-- `Scripts/compile_and_run.sh`: uses host arch; pass `--release-universal` or `--release-arches="arm64 x86_64"` for release packaging.
-- `Scripts/sign-and-notarize.sh`: explicitly selects Developer ID signing, notarizes, staples, and zips (accepts `ARCHES` for universal).
-- `.github/workflows/release.yml`: builds the signed release payload and owns Sparkle feed publication; see [the release process](RELEASING.md).
-- `Scripts/changelog-to-html.sh`: converts the per-version changelog section to HTML for Sparkle.
-- `Scripts/verify_packaged_app_launch.sh`: checks resource loading and AppKit liveness with a temporary home, disabled synthetic provider config, no inherited credentials, test-safe background work, and a sandbox guard against writes to the real home directory.
+## Current MapleBar channel
 
-## Bundle contents
-- `CodexBarWidget.appex` is built by `WidgetExtension/MapleBarWidgetExtension.xcodeproj` as a real macOS app extension, then bundled with app-group entitlements.
-- When updating dependencies, refresh both the root `Package.resolved` and the widget workspace's `Package.resolved`, and verify their pinned revisions agree. Packaging deliberately disables automatic dependency resolution.
-- `CodexBarCLI` copied to `CodexBar.app/Contents/Helpers/` for symlinking.
-- SwiftPM resource bundles (e.g. `KeyboardShortcuts_KeyboardShortcuts.bundle`) copied into `Contents/Resources` (required for `KeyboardShortcuts.Recorder`).
+The supported, no-cost release path is the separate local builder documented in
+[MAPLEBAR_UPDATES.md](MAPLEBAR_UPDATES.md). `Scripts/maplebar_local_updates.py` verifies
+the approved source, builds and signs `MapleBar.app`, tests the packaged app and Sparkle
+installation, then publishes only the verified archive to `maplebar-updates`.
+The upstream GitHub release workflow is **not** the MapleBar publication procedure.
 
-## Releases
-- Full checklist in `docs/RELEASING.md`.
+## Build and bundle layout
 
-See also: `docs/sparkle.md`.
+- `Scripts/package_app.sh` builds and packages `MapleBar.app` for the host architecture by
+  default; set `ARCHES="arm64 x86_64"` for a universal build. The local update worker
+  uses ad-hoc code signing and separate Ed25519 signatures for Sparkle.
+- The app executable is `MapleBar.app/Contents/MacOS/MapleBar`.
+  The bundled CLI is `MapleBar.app/Contents/Helpers/MapleBarCLI`; the watchdog is
+  `MapleBar.app/Contents/Helpers/MapleBarClaudeWatchdog`.
+- The real WidgetKit extension is `MapleBar.app/Contents/PlugIns/MapleBarWidget.appex`,
+  built by `WidgetExtension/MapleBarWidgetExtension.xcodeproj` using scheme
+  `MapleBarWidgetExtension`.
+- Internal SwiftPM targets and resource bundles still use inherited `CodexBar*` names.
+  In particular, `CodexBar_CodexBarCore.bundle` remains required beside the helper CLI.
+  Do not rename these without migrating all imports, producers, readers and tests.
+- `Scripts/verify_packaged_app_launch.sh` checks packaged resources, CLI access and
+  AppKit liveness with an isolated temporary home; it must not access real credentials.
+- Keep `Package.resolved` and the widget project's `Package.resolved` consistent.
+  Packaging intentionally disables automatic dependency resolution.
+
+## Other build tools
+
+- `Scripts/compile_and_run.sh` launches only this checkout's `MapleBar.app`.
+- `Scripts/sign-and-notarize.sh` is an optional Developer ID path requiring an
+  **independent** Apple identity and Apple notarization credentials. Its app ZIP and
+  dSYM ZIP names use the `MapleBar-macos-<architecture>-<version>` prefix.
+  It is not a substitute for the verified local update channel.
+- The inherited `.github/workflows/release.yml`, `.github/release.json` and
+  `.github/scripts/release.py` retain upstream CodexBar identities, asset names,
+  keys and release assumptions. Do **not** run or repurpose them for MapleBar;
+  changing only their displayed names would not make a safe release workflow.
+- The separate upstream CLI archive and `codexbar` compatibility alias keep their
+  existing external names deliberately.
+
+The fork must never reuse upstream signing keys, `com.steipete.codexbar`, or the
+upstream Sparkle feed. See also [Sparkle](sparkle.md) and [development](DEVELOPMENT.md).
