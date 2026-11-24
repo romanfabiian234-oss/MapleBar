@@ -103,6 +103,7 @@ struct MenuDescriptor {
         availableUpdateVersion: String? = nil,
         isInstallingUpdate: Bool = false,
         canCheckForUpdates: Bool = false,
+        localBuildMessage: String? = nil,
         versionText: String = AppVersion.shortVersion,
         includeContextualActions: Bool = true,
         pluginDashboardAvailable: Bool = false,
@@ -196,6 +197,7 @@ struct MenuDescriptor {
             availableUpdateVersion: availableUpdateVersion,
             isInstallingUpdate: isInstallingUpdate,
             canCheckForUpdates: canCheckForUpdates,
+            localBuildMessage: localBuildMessage,
             versionText: versionText))
 
         return MenuDescriptor(sections: sections)
@@ -635,10 +637,14 @@ struct MenuDescriptor {
         availableUpdateVersion: String? = nil,
         isInstallingUpdate: Bool = false,
         canCheckForUpdates: Bool = false,
+        localBuildMessage: String? = nil,
         versionText: String = AppVersion.shortVersion,
         isMapleBar: Bool = MapleBarIdentity.isMapleBar) -> Section
     {
         var entries: [Entry] = []
+        if let localBuildMessage {
+            entries.append(.text(localBuildMessage, .secondary))
+        }
         if updateReady {
             entries.append(.action(L("Update ready, restart now?"), .installUpdate))
         } else if isInstallingUpdate {

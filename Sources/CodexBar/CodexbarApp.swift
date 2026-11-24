@@ -232,6 +232,7 @@ final class UpdateStatus {
     /// A newer version that can be installed on demand, for updaters that do not stage downloads.
     var availableVersion: String?
     var isInstalling = false
+    var localBuildMessage: String?
 }
 
 #if canImport(Sparkle) && ENABLE_SPARKLE
@@ -251,8 +252,11 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     let unavailableReason: String? = nil
     let isAvailable = true
     private var dockPresentationAttemptID: DockIconPresentationAttemptID?
+    private let localBuildKey: String?
+    private var localBuildTask: Task<Void, Never>?
 
-    init(savedAutoCheck: Bool, startingUpdater: Bool = true) {
+    init(savedAutoCheck: Bool, startingUpdater: Bool = true, localBuildKey: String? = nil) {
+        self.localBuildKey = localBuildKey
         super.init()
         guard startingUpdater else { return }
         UpdaterPreferenceSync.applyAutomaticChecks(savedAutoCheck, to: self)
@@ -270,17 +274,83 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     }
 
     func checkForUpdates(_ sender: Any?) {
+        guard !self.updateStatus.isInstalling, self.localBuildTask == nil else { return }
+        if self.updateStatus.isUpdateReady || self.localBuildKey == nil {
+            self.presentSparkleCheck(sender)
+            return
+        }
+        guard let key = self.localBuildKey else { return }
+        self.updateStatus.localBuildMessage = L("Checking for updates…")
+        let installedBuild = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init)
+        self.localBuildTask = Task { [weak self] in
+            let outcome = await MapleBarLocalBuild.run(
+                publicKey: key,
+                installedBuild: installedBuild,
+                progress: { [weak self] snapshot in
+                    self?.showLocalBuildProgress(snapshot)
+                })
+            guard let self else { return }
+            defer { self.localBuildTask = nil }
+            guard !Task.isCancelled else { return }
+            switch outcome {
+            case .checkPublished:
+                // A scheduled Sparkle cycle may still be active when the worker publishes.
+                for _ in 0..<15 {
+                    if self.updateStatus.isUpdateReady || self.controller.updater.canCheckForUpdates {
+                        self.updateStatus.localBuildMessage = nil
+                        self.presentSparkleCheck(nil)
+                        return
+                    }
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                }
+                self.updateStatus.localBuildMessage = L("Check for Updates…")
+            case let .stopped(reason):
+                // Do not present Sparkle's "up to date" dialog for a failed or deferred build.
+                self.updateStatus.localBuildMessage = L("Build") + " · " + reason
+            }
+        }
+    }
+
+    private func showLocalBuildProgress(_ snapshot: MapleBarLocalBuild.Snapshot) {
+        guard snapshot.isActive else { return }
+        let stage = switch snapshot.step {
+        case "make check": "make check"
+        case "full-tests-workers-4": "Swift tests"
+        case "release-policy": "Release policy"
+        case "package-smoke": "Release"
+        case "sparkle-install": "Sparkle"
+        default: snapshot.phase
+        }
+        let count = if let index = snapshot.stepIndex, let total = snapshot.stepTotal,
+                       index > 0, total == 5, index <= total
+        {
+            " · \(index)/\(total)"
+        } else {
+            ""
+        }
+        let message = L("Build") + count + " · " + stage
+        if self.updateStatus.localBuildMessage != message {
+            self.updateStatus.localBuildMessage = message
+        }
+    }
+
+    private func presentSparkleCheck(_ sender: Any?) {
         self.dockPresentationAttemptID = DockIconController.shared.promote(
             presentationTimeout: Self.presentationTimeout)
         self.controller.checkForUpdates(sender)
     }
 
     func installUpdate() {
-        self.checkForUpdates(nil)
+        // An already available update must not start another source build.
+        // Cancel only this observer, not the independent release worker.
+        self.localBuildTask?.cancel()
+        self.updateStatus.localBuildMessage = nil
+        self.presentSparkleCheck(nil)
     }
 
     func checkForUpdatesFromRefresh() {
-        guard self.updateStatus.isUpdateReady || self.controller.updater.canCheckForUpdates else { return }
+        guard self.localBuildKey != nil || self.updateStatus.isUpdateReady ||
+            self.controller.updater.canCheckForUpdates else { return }
         self.checkForUpdates(nil)
     }
 
@@ -407,7 +477,8 @@ private func makeUpdaterController() -> UpdaterProviding {
 
     // Both choices default to on for first launch; Sparkle preserves the saved automatic-install choice.
     return SparkleUpdaterController(
-        savedAutoCheck: (UserDefaults.standard.object(forKey: "autoUpdateEnabled") as? Bool) ?? true)
+        savedAutoCheck: (UserDefaults.standard.object(forKey: "autoUpdateEnabled") as? Bool) ?? true,
+        localBuildKey: permitsLocalUpdates ? Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String : nil)
 }
 
 private func isValidLocalCodeSignature(bundleURL: URL) -> Bool {

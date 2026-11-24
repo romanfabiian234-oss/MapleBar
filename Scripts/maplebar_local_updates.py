@@ -153,6 +153,125 @@ def defer_for_power(power, thermal, allow_battery=False):
     return not percentages or any(value > 100 for value in percentages) or min(percentages) <= 50
 
 
+def build_jobs(power, thermal, cpu_count):
+    # Limit parallel compiler tasks, not the verified four-worker test inventory.
+    cores = max(1, cpu_count or 2)
+    on_ac = "AC Power" in (power.splitlines() or [""])[0]
+    cap = 6 if on_ac and thermal == 0 else 3
+    if thermal != 0:
+        cap = 2
+    return min(cap, max(1, cores // 2))
+
+
+def dependency_context(checkout):
+    """Return a bounded fingerprint of resolved dependencies, or disable reuse."""
+    build = checkout / ".build"
+    workspace = build / "workspace-state.json"
+    checkouts = build / "checkouts"
+    artifacts = build / "artifacts"
+    try:
+        if any(path.is_symlink() for path in (build, workspace, checkouts, artifacts)):
+            return None
+        if not workspace.is_file() or not checkouts.is_dir() or not artifacts.is_dir():
+            return None
+        if workspace.stat().st_size > 1024 * 1024:
+            return None
+        digest = hashlib.sha256(workspace.read_bytes())
+        for dependency in sorted(checkouts.iterdir()):
+            if dependency.is_symlink() or not dependency.is_dir():
+                return None
+            head = capture(["git", "rev-parse", "HEAD"], dependency, timeout=15)
+            status = capture(["git", "status", "--porcelain", "--untracked-files=all"], dependency, timeout=15)
+            if any(line.startswith("??") for line in status.splitlines()):
+                return None
+            patch = subprocess.check_output(["git", "diff", "--binary", "HEAD", "--"], cwd=dependency, timeout=15)
+            digest.update(json.dumps([dependency.name, head, status]).encode())
+            digest.update(patch)
+        # Sparkle is a binary dependency. Detect changed cache bytes, not just a new lockfile.
+        remaining = 256 * 1024 * 1024
+        for path in sorted(artifacts.rglob("*")):
+            digest.update(str(path.relative_to(artifacts)).encode() + b"\0")
+            if path.is_symlink():
+                digest.update(os.readlink(path).encode() + b"\0")
+            elif path.is_file():
+                size = path.stat().st_size
+                remaining -= size
+                if remaining < 0:
+                    return None
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+            elif not path.is_dir():
+                return None
+        return digest.hexdigest()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def validation_context(sha, fingerprint, env, dependencies=None):
+    """Reuse completed gates only for the same source, worker and toolchain/environment."""
+    try:
+        commands = [
+            ["xcodebuild", "-version"],
+            ["xcrun", "--find", "swift"],
+            ["swift", "--version"],
+            ["xcrun", "--sdk", "macosx", "--show-sdk-path"],
+            ["xcrun", "--sdk", "macosx", "--show-sdk-version"],
+            ["sw_vers", "-buildVersion"],
+            ["node", "--version"],
+        ]
+        versions = [capture(command, env=env, timeout=30) for command in commands]
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+    if not all(versions):
+        return None
+    # Only a digest is persisted; never write environment values to the receipt.
+    inputs = [sha, fingerprint, sys.executable, sys.version, versions, sorted(env.items()), dependencies]
+    return hashlib.sha256(json.dumps(inputs, ensure_ascii=True).encode()).hexdigest()
+
+
+def run_verified_checks(stage, checkout, sha, context, steps, log, resource_check, report, context_valid=lambda: True):
+    """Checkpoint only successful non-artifact gates for an identical verification context."""
+    path = stage / "checks.json"
+    names = [name for name, _, _, _ in steps]
+    try:
+        previous = read_json(path, {})
+    except (ValueError, OSError):
+        previous = {}
+    completed = previous.get("completed", []) if isinstance(previous, dict) and context is not None \
+        and previous.get("context") == context else []
+    if not isinstance(completed, list) or completed != names[:len(completed)]:
+        completed = []
+    reused = list(completed)
+    for index, (name, arguments, environment, timeout) in enumerate(steps, 1):
+        resource_check()
+        report("testing", step=name, stepIndex=index, stepTotal=5,
+               stepStartedAt=time.time(), completedChecks=list(completed), reusedChecks=reused)
+        if name in reused:
+            if not context_valid():
+                atomic_json(path, {"context": None, "completed": []})
+                raise ValueError("Dependency cache changed while reusing verification results")
+            print(f"[MapleBar] {index}/5 {name}: verified result reused", flush=True)
+            continue
+        print(f"[MapleBar] {index}/5 {name}", flush=True)
+        started = time.monotonic()
+        run_step(arguments, checkout, environment, log, timeout, resource_check)
+        if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
+            raise ValueError("Source changed during verification")
+        completed.append(name)
+        if context is not None:
+            if context_valid():
+                atomic_json(path, {"context": context, "completed": completed})
+            else:
+                # A cold resolution or changed cache invalidates prior checkpoint evidence.
+                atomic_json(path, {"context": None, "completed": []})
+                if reused:
+                    raise ValueError("Dependency cache changed after reusing verification results")
+                context = None
+        print(f"[MapleBar] {name}: passed ({time.monotonic() - started:.1f}s)", flush=True)
+    return completed
+
+
 def run_step(arguments, checkout, env, log, timeout, resource_check=None):
     if resource_check:
         resource_check()
@@ -240,7 +359,8 @@ def run_worker(root, force=False):
             capture(["git", "merge", "--ff-only", "origin/main"], checkout)
             sha = capture(["git", "rev-parse", "HEAD"], checkout)
             version, build = version_info(checkout / "version.env")
-            report("checking", sourceCommit=sha, version=version, build=build)
+            report("checking", sourceCommit=sha, version=version, build=build, step=None,
+                   stepIndex=0, stepTotal=5, completedChecks=[], reusedChecks=[], buildJobs=None, testImpact=None)
             feedlib = module(root / "feed.py", "maplebar_feed")
             artifact = module(root / "artifact.py", "maplebar_artifact")
             target = feedlib.gh_json(f"repos/{UPDATES}", None)
@@ -286,18 +406,54 @@ def run_worker(root, force=False):
                 env = {k: v for k, v in os.environ.items()
                        if not k.startswith(("GH_", "GITHUB_", "MAPLEBAR_", "CODEXBAR_"))}
                 env["GIT_TERMINAL_PROMPT"] = "0"
-                package_env = dict(env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
+                jobs = build_jobs(capture(["pmset", "-g", "batt"]),
+                                  int(capture([root / "keys-tool", "thermal"])), os.cpu_count())
+                test_env = dict(env, MAPLEBAR_LOCAL_BUILD_JOBS=str(jobs))
+                package_env = dict(test_env, CODEXBAR_SIGNING="adhoc", MAPLEBAR_LOCAL_UPDATES="1",
                                    MAPLEBAR_SPARKLE_PUBLIC_KEY=public_key, ARCHES=architecture)
+                dependencies = dependency_context(checkout)
+                context = validation_context(sha, fingerprint, test_env, dependencies) if dependencies else None
+                impact = {"mode": "full", "testTargets": [], "reason": "No verified baseline"}
+                baseline = state.get("publishedCommit")
+                if isinstance(baseline, str) and re.fullmatch(r"[0-9a-f]{40}", baseline):
+                    try:
+                        impact = json.loads(capture([sys.executable, "Scripts/maplebar_test_impact.py",
+                                                     baseline, "--head", sha], checkout, env, timeout=120))
+                    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                        impact = {"mode": "full", "testTargets": [], "reason": "Impact analysis unavailable"}
+                report("testing", buildJobs=jobs, testImpact=impact)
+                # Publication keeps the full release gate. Shadow mode measures candidate exclusions.
+                shadow_args = []
+                if isinstance(impact, dict) and impact.get("mode") == "advisory":
+                    targets = impact.get("testTargets")
+                    if isinstance(targets, list) and targets and all(
+                            isinstance(name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in targets):
+                        shadow_args = ["--impact-mode", "shadow", *[part for name in sorted(set(targets))
+                                       for part in ("--impact-target", name)]]
+                steps = [
+                    ("make check", ["make", "check"], env, 3600),
+                    ("full-tests-workers-4", ["./Scripts/test.sh", "--direct-workers", "4", *shadow_args], test_env, 14400),
+                    ("release-policy", [sys.executable, "-m", "unittest", "discover", "-s",
+                                        ".github/scripts", "-p", "test_*.py"], env, 600),
+                ]
                 log_path = stage / "build.log"
                 descriptor = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
                 with os.fdopen(descriptor, "w") as log:
-                    run_step(["make", "check"], checkout, env, log, 3600, check_resources)
-                    run_step(["./Scripts/test.sh", "--direct-workers", "4"], checkout, env, log, 14400, check_resources)
-                    run_step([sys.executable, "-m", "unittest", "discover", "-s", ".github/scripts", "-p", "test_*.py"],
-                             checkout, env, log, 600, check_resources)
-                    report("building")
+                    completed = run_verified_checks(
+                        stage, checkout, sha, context, steps, log, check_resources, report,
+                        context_valid=lambda: dependency_context(checkout) == dependencies)
+                    report("building", step="package-smoke", stepIndex=4, stepStartedAt=time.time(),
+                           completedChecks=completed)
+                    print("[MapleBar] 4/5 package and verify the application", flush=True)
                     run_step(["./Scripts/package_app.sh", "release"], checkout, package_env, log, 7200, check_resources)
+                    report("building", step="sparkle-install", stepIndex=5, stepStartedAt=time.time(),
+                           completedChecks=[*completed, "package-smoke"])
+                    print("[MapleBar] 5/5 verify Sparkle installation", flush=True)
                     run_step([sys.executable, "Scripts/test_maplebar_sparkle_install.py"], checkout, env, log, 600, check_resources)
+                    report("building", completedChecks=expected_gates)
+                if status.get("reusedChecks") and dependency_context(checkout) != dependencies:
+                    atomic_json(stage / "checks.json", {"context": None, "completed": []})
+                    raise ValueError("Dependency cache changed during packaging after verification reuse")
                 if capture(["git", "status", "--porcelain"], checkout) or capture(["git", "rev-parse", "HEAD"], checkout) != sha:
                     raise ValueError("Source changed while it was being verified")
                 artifact.validate_app(checkout / "MapleBar.app", version, build, public_key, sha, architecture)
@@ -330,11 +486,13 @@ def run_worker(root, force=False):
             atomic_bytes(candidate, feedlib.appcast_with(original, info))
             capture([root / "sign_update", "--ed-key-file", root / "signing-key", candidate])
             capture([root / "sign_update", "--ed-key-file", root / "signing-key", "--verify", candidate])
-            report("publishing")
+            report("publishing", step=None, completedChecks=expected_gates)
+            print(f"[MapleBar] Publishing {version} (build {build})", flush=True)
             feedlib.publish_verified_artifact(
                 archive, info, candidate.read_bytes(), feed,
                 notes=f"Ed25519-signed local Mac build. Source commit {sha[:12]}. No paid Actions or notarization.")
             report("published", publishedBuild=build, publishedCommit=sha, error=None, failedCommit=None)
+            print(f"[MapleBar] Published {version} (build {build})", flush=True)
         except BuildDeferred:
             report("deferred-power-or-heat", error=None)
         except Exception as error:

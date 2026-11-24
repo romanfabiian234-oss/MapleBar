@@ -194,6 +194,7 @@ def run_pool(manifest_path: Path) -> int:
     def launch(index: int) -> dict | None:
         if stopped.is_set():
             return None
+        started = time.monotonic()
         log = manifest_path.parent / f"group-{index}.log"
         with log.open("w") as output:
             result = subprocess.run([sys.executable, str(script), "--worker", str(manifest_path), str(index)],
@@ -227,7 +228,8 @@ def run_pool(manifest_path: Path) -> int:
         if code != 0:
             stopped.set()
         return {"code": code, "first_code": first_code, "full_retries": full_retries,
-                "isolated_retries": isolated_retries, "timed_out": timed_out}
+                "isolated_retries": isolated_retries, "timed_out": timed_out,
+                "groupIndex": index, "seconds": time.monotonic() - started}
     failure_code = 0
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=manifest["workers"]) as pool:

@@ -104,6 +104,19 @@ SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
 BUILD_ARGS=(--sdk "$CODEXBAR_MACOS_SDK_PATH"
   -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$SDK_VERSION")
 
+# Only the local update channel uses the bounded compiler configuration.
+LOCAL_BUILD_JOBS="${MAPLEBAR_LOCAL_BUILD_JOBS:-}"
+if [[ "${MAPLEBAR_LOCAL_UPDATES:-0}" == "1" ]]; then
+  LOCAL_BUILD_JOBS="${LOCAL_BUILD_JOBS:-4}"
+fi
+if [[ -n "$LOCAL_BUILD_JOBS" ]]; then
+  if [[ ! "$LOCAL_BUILD_JOBS" =~ ^[1-8]$ ]]; then
+    echo "ERROR: MAPLEBAR_LOCAL_BUILD_JOBS must be between 1 and 8" >&2
+    exit 1
+  fi
+  BUILD_ARGS+=(--jobs "$LOCAL_BUILD_JOBS")
+fi
+
 # Clean build only when explicitly requested (slower).
 if [[ "${CODEXBAR_FORCE_CLEAN:-0}" == "1" ]]; then
   if [[ -d "$ROOT/.build" ]]; then
@@ -552,11 +565,14 @@ build_widget_extension() {
   local build_log="$derived_dir/xcodebuild.log"
   local timeout_seconds="${CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS:-900}"
   local archs="${ARCH_LIST[*]}"
+  local xcode_args=(-project "$project_dir")
+  if [[ -n "$LOCAL_BUILD_JOBS" ]]; then
+    xcode_args+=(-jobs "$LOCAL_BUILD_JOBS")
+  fi
 
   mkdir -p "$derived_dir"
   echo "Building MapleBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
-  xcodebuild \
-    -project "$project_dir" \
+  xcodebuild "${xcode_args[@]}" \
     -scheme CodexBarWidgetExtension \
     -configuration "$xcode_conf" \
     -destination "generic/platform=macOS" \

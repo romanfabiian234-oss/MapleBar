@@ -86,6 +86,8 @@ def parse_args() -> argparse.Namespace:
         help="fail immediately when a group exits without timing out",
     )
     parser.add_argument("--list-only", action="store_true")
+    parser.add_argument("--impact-mode", choices=["focused", "shadow"])
+    parser.add_argument("--impact-target", action="append", default=[])
     parser.add_argument("--direct-workers", type=int, help="opt-in macOS direct test groups (1-8 workers; required on CI when requested)")
     parser.add_argument("--swift-command", default="swift")
     parser.add_argument("--swift-command-arg", action="append", default=[])
@@ -595,8 +597,17 @@ def cleanup_discovery_home(home: str) -> None:
     shutil.rmtree(home)
 
 
+def discovery_command(swift_command: list[str]) -> list[str]:
+    jobs = os.environ.get("MAPLEBAR_LOCAL_BUILD_JOBS")
+    if jobs is None:
+        return [*swift_command, "test", "list"]
+    if not re.fullmatch(r"[1-8]", jobs):
+        raise ValueError("MAPLEBAR_LOCAL_BUILD_JOBS must be between 1 and 8")
+    return [*swift_command, "test", "--jobs", jobs, "list"]
+
+
 def swift_test_list(swift_command: list[str], inventory: list[str] | None = None) -> list[TestSelection]:
-    command = [*swift_command, "test", "list"]
+    command = discovery_command(swift_command)
     # Listing loads test products, so it gets a private home like test execution.
     home = tempfile.mkdtemp(prefix="codexbar-test-discovery-")
     try:
@@ -767,6 +778,10 @@ def main() -> int:
     if args.group_size < 1:
         print("--group-size must be positive", file=sys.stderr)
         return 2
+    if bool(args.impact_mode) != bool(args.impact_target) or (args.impact_mode and (
+            args.limit_groups is not None or args.shard_index is not None or args.shard_count is not None)):
+        print("Impact mode requires targets and cannot be combined with sharding or group limits.", file=sys.stderr)
+        return 2
     # Discovery builds the package, so report an unusable interpreter before that cost.
     # --list-only never runs a test command and keeps working without containment.
     if not args.list_only:
@@ -788,6 +803,25 @@ def main() -> int:
         stats.discovered_selections = len(suites)
 
         suite_groups = list(test_groups(suites, args.group_size))
+        shadow_candidate_groups = None
+        if args.impact_mode:
+            from maplebar_test_impact import partition_selections
+            affected, remaining = partition_selections(suites, args.impact_target)
+            if affected and remaining:
+                if args.impact_mode == "focused":
+                    suite_groups = list(test_groups(affected, args.group_size))
+                    print(f"Focused development: {len(affected)}/{len(suites)} selections; NOT a release pass.", flush=True)
+                else:
+                    # Preserve existing groups and execute every group.
+                    wanted = set(affected)
+                    first = [group for group in suite_groups if wanted.intersection(group)]
+                    rest = [group for group in suite_groups if not wanted.intersection(group)]
+                    suite_groups = first + rest
+                    shadow_candidate_groups = len(first)
+                    print(f"Impact shadow: {len(affected)}/{len(suites)} selections affected; "
+                          f"{len(rest)}/{len(suite_groups)} groups outside candidate; running ALL groups.", flush=True)
+            else:
+                print("Impact selection empty, incomplete or all-inclusive; running full inventory.", flush=True)
         try:
             suite_groups = shard_groups(suite_groups, args.shard_index, args.shard_count)
         except ValueError as error:
@@ -860,6 +894,12 @@ def main() -> int:
                         stats.isolated_selection_retries = sum(record["isolated_retries"] for record in records)
                         stats.timed_out_groups = sum(record["timed_out"] for record in records)
                         stats.recovered_groups = sum(record["first_code"] != 0 and record["code"] == 0 for record in records)
+                        if shadow_candidate_groups is not None:
+                            outside = [record for record in records if record.get("groupIndex", -1) >= shadow_candidate_groups]
+                            print("Impact shadow results: "
+                                  f"{len(outside)}/{len(suite_groups) - shadow_candidate_groups} outside groups executed; "
+                                  f"{sum(record['first_code'] != 0 for record in outside)} first-pass failures; "
+                                  f"{sum(record.get('seconds', 0) for record in outside):.1f} aggregate worker seconds.", flush=True)
                     return result
 
         execution_started = time.monotonic()

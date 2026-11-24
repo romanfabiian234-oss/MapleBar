@@ -71,6 +71,25 @@ struct MenuDescriptorUpdateAndVersionTests {
     }
 
     @Test
+    func `local build status keeps update and refresh actions available`() {
+        let message = "Build · 2/5 · Swift tests"
+        let section = MenuDescriptor.metaSection(
+            updateReady: false,
+            canCheckForUpdates: true,
+            localBuildMessage: message)
+        #expect(section.entries.contains { entry in
+            if case let .text(label, .secondary) = entry { return label == message }
+            return false
+        })
+        let actions = section.entries.compactMap { entry -> MenuDescriptor.MenuAction? in
+            guard case let .action(_, action) = entry else { return nil }
+            return action
+        }
+        #expect(actions.contains(.checkForUpdates))
+        #expect(actions.contains(.refresh))
+    }
+
+    @Test
     func `update actions have distinct menu symbols`() {
         #expect(MenuDescriptor.MenuAction.checkForUpdates.systemImageName == "arrow.triangle.2.circlepath.circle")
         #expect(MenuDescriptor.MenuAction.installUpdate.systemImageName == "arrow.down.circle")

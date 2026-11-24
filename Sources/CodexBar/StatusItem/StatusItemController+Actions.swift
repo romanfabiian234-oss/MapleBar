@@ -350,6 +350,7 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
     }
 
     @objc func checkForUpdates() {
+        guard !self.hasPreparedForAppShutdown else { return }
         self.updater.checkForUpdates(nil)
     }
 
