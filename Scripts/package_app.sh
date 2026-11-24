@@ -247,7 +247,7 @@ stage_build_products() {
 
   stage_dir="$PRODUCT_STAGE_ROOT/$arch"
   mkdir -p "$stage_dir"
-  for name in CodexBar CodexBarCLI CodexBarClaudeWatchdog; do
+  for name in MapleBar MapleBarCLI MapleBarClaudeWatchdog; do
     if ! product=$(codexbar_require_product_file "$bin_dir" "$name" "$arch"); then
       return 1
     fi
@@ -265,8 +265,8 @@ stage_build_products() {
     fi
     cp "$product" "$stage_dir/$name"
   done
-  if [[ -d "$bin_dir/CodexBar.dSYM" ]]; then
-    cp -R "$bin_dir/CodexBar.dSYM" "$stage_dir/"
+  if [[ -d "$bin_dir/MapleBar.dSYM" ]]; then
+    cp -R "$bin_dir/MapleBar.dSYM" "$stage_dir/"
   fi
 }
 
@@ -538,7 +538,7 @@ strip_release_binary() {
 
 ensure_widget_extension_project() {
   local spec="$ROOT/WidgetExtension/project.yml"
-  local project_dir="$ROOT/WidgetExtension/CodexBarWidgetExtension.xcodeproj"
+  local project_dir="$ROOT/WidgetExtension/MapleBarWidgetExtension.xcodeproj"
   if [[ -f "$project_dir/project.pbxproj" ]]; then
     return
   fi
@@ -561,7 +561,7 @@ build_widget_extension() {
   ensure_widget_extension_project
 
   local derived_dir="$ROOT/.build/xcode-widget-extension-${LOWER_CONF}"
-  local project_dir="$ROOT/WidgetExtension/CodexBarWidgetExtension.xcodeproj"
+  local project_dir="$ROOT/WidgetExtension/MapleBarWidgetExtension.xcodeproj"
   local build_log="$derived_dir/xcodebuild.log"
   local timeout_seconds="${CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS:-900}"
   local archs="${ARCH_LIST[*]}"
@@ -573,7 +573,7 @@ build_widget_extension() {
   mkdir -p "$derived_dir"
   echo "Building MapleBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
   xcodebuild "${xcode_args[@]}" \
-    -scheme CodexBarWidgetExtension \
+    -scheme MapleBarWidgetExtension \
     -configuration "$xcode_conf" \
     -destination "generic/platform=macOS" \
     -derivedDataPath "$derived_dir" \
@@ -630,13 +630,13 @@ install_widget_extension() {
   verify_binary_arches "$widget_app/Contents/MacOS/MapleBarWidget" "${ARCH_LIST[@]}"
 }
 
-install_binary "CodexBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"
+install_binary "MapleBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"
 strip_release_binary "$APP/Contents/MacOS/$APP_EXECUTABLE"
 # Ship the MapleBar CLI alongside the app for easy symlinking.
-install_binary "CodexBarCLI" "$APP/Contents/Helpers/MapleBarCLI"
+install_binary "MapleBarCLI" "$APP/Contents/Helpers/MapleBarCLI"
 strip_release_binary "$APP/Contents/Helpers/MapleBarCLI"
 # Watchdog helper: ensures `claude` probes die when CodexBar crashes/gets killed.
-install_binary "CodexBarClaudeWatchdog" "$APP/Contents/Helpers/MapleBarClaudeWatchdog"
+install_binary "MapleBarClaudeWatchdog" "$APP/Contents/Helpers/MapleBarClaudeWatchdog"
 strip_release_binary "$APP/Contents/Helpers/MapleBarClaudeWatchdog"
 install_widget_extension
 strip_release_binary "$APP/Contents/PlugIns/MapleBarWidget.appex/Contents/MacOS/MapleBarWidget"
@@ -700,7 +700,7 @@ fi
 # dedicated copy in Helpers; the app copy above remains in Contents/Resources.
 CORE_RESOURCE_BUNDLE="${PREFERRED_BUILD_DIR}/CodexBar_CodexBarCore.bundle"
 if [[ ! -d "$CORE_RESOURCE_BUNDLE" ]]; then
-  echo "ERROR: Missing CodexBarCore SwiftPM resource bundle for CodexBarCLI." >&2
+  echo "ERROR: Missing CodexBarCore SwiftPM resource bundle for MapleBarCLI." >&2
   echo "Expected: ${CORE_RESOURCE_BUNDLE}" >&2
   exit 1
 fi

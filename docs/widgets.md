@@ -34,7 +34,7 @@ Persistence must finish before requesting a timeline reload. Failed attempts ret
 ## Extension
 - `Sources/CodexBarWidget` contains timeline + views.
 - Usage, Switcher, History, and Metric views must not add a second outer inset to WidgetKit's margins.
-- `WidgetExtension/CodexBarWidgetExtension.xcodeproj` builds those sources as the packaged macOS WidgetKit app extension.
+- `WidgetExtension/MapleBarWidgetExtension.xcodeproj` builds those sources as the packaged macOS WidgetKit app extension.
 - Keep data shape in sync with `WidgetSnapshot` in the main app.
 
 ## Widget types

@@ -9,7 +9,7 @@ package = read("Scripts/package_app.sh")
 runner = read("Scripts/compile_and_run.sh")
 launcher = read("Scripts/launch.sh")
 start = read("START.command")
-app = read("Sources/CodexBar/CodexbarApp.swift")
+app = read("Sources/CodexBar/MapleBarApp.swift")
 identity = read("Sources/CodexBarCore/MapleBarIdentity.swift")
 config = read("Sources/CodexBarCore/Config/CodexBarConfigStore.swift")
 migrator = read("Sources/CodexBar/Config/CodexBarConfigMigrator.swift")
@@ -17,7 +17,7 @@ migrator = read("Sources/CodexBar/Config/CodexBarConfigMigrator.swift")
 assert 'APP_FINAL="$ROOT/MapleBar.app"' in package
 assert 'APP_EXECUTABLE="MapleBar"' in package
 assert 'BUNDLE_ID="com.romanfabiian.maplebar.debug"' in package
-assert 'install_binary "CodexBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"' in package
+assert 'install_binary "MapleBar" "$APP/Contents/MacOS/$APP_EXECUTABLE"' in package
 assert 'FEED_URL=""' in package and "AUTO_UPDATES=false" in package
 assert 'APP_BUNDLE="${ROOT_DIR}/MapleBar.app"' in runner
 assert 'pkill -x "CodexBar"' not in runner

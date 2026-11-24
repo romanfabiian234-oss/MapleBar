@@ -20,27 +20,31 @@ public enum CodexBarCoreResources {
         executableURL: URL? = nil,
         swiftPMBuildDirectory: URL? = Self.defaultSwiftPMBuildDirectory) -> Bundle?
     {
-        let name = "CodexBar_CodexBarCore"
-        let bundleName = "\(name).bundle"
-        let swiftPMBundleNames = [bundleName, "\(name).resources"]
+        // SwiftPM encodes the package and target names into the resource bundle.
+        // Accept the current and future core module names during the migration.
+        let names = ["CodexBar_CodexBarCore", "CodexBar_MapleBarCore"]
+        let swiftPMBundleNames = names.flatMap { ["\($0).bundle", "\($0).resources"] }
 
         guard let executable = (executableURL ?? ExecutableLocation.runningURL(bundle: mainBundle))?
             .resolvingSymlinksInPath() else { return nil }
         if let appURL = ExecutableLocation.appBundleURL(containing: executable),
            let appBundle = Bundle(url: appURL)
         {
-            if let url = appBundle.url(forResource: name, withExtension: "bundle"),
-               let bundle = Bundle(url: url)
-            {
-                return bundle
-            }
-            if let resourceURL = appBundle.resourceURL,
-               let bundle = Bundle(url: resourceURL.appendingPathComponent(bundleName))
-            {
-                return bundle
-            }
-            if let bundle = Bundle(url: appURL.appendingPathComponent(bundleName)) {
-                return bundle
+            for name in names {
+                let bundleName = "\(name).bundle"
+                if let url = appBundle.url(forResource: name, withExtension: "bundle"),
+                   let bundle = Bundle(url: url)
+                {
+                    return bundle
+                }
+                if let resourceURL = appBundle.resourceURL,
+                   let bundle = Bundle(url: resourceURL.appendingPathComponent(bundleName))
+                {
+                    return bundle
+                }
+                if let bundle = Bundle(url: appURL.appendingPathComponent(bundleName)) {
+                    return bundle
+                }
             }
         }
 

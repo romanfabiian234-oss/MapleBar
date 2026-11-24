@@ -53,7 +53,7 @@ struct OpenAIDashboardCacheMaintenanceTests {
         let fixture = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fileManager.removeItem(at: fixture) }
         let home = fixture.appendingPathComponent("home")
-        let product = TestBuildProducts.executableURL(named: "CodexBar")
+        let product = TestBuildProducts.executableURL(named: "MapleBar")
         let bundleID = "local.maplebar.webkit-test.\(UUID().uuidString)"
         let contents = fixture.appendingPathComponent("WebKitProbe.app/Contents")
         let binaries = contents.appendingPathComponent("MacOS")

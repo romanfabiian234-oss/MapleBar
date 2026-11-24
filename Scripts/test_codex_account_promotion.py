@@ -97,7 +97,7 @@ def verify(binary, mode):
 
 
 if __name__ == "__main__":
-    executable = str(Path(sys.argv[1] if len(sys.argv) > 1 else ".build/debug/CodexBarCLI").resolve())
+    executable = str(Path(sys.argv[1] if len(sys.argv) > 1 else ".build/debug/MapleBarCLI").resolve())
     results = [verify(executable, mode) for mode in
                ["conflict-email", "conflict-provider", "import", "legacy-repair", "refresh",
                 "provider-repair-with-legacy-conflict"]]

@@ -1,6 +1,6 @@
 # Vision
 
-MauseBot Bar extends the CodexBar menu-bar application with read-only, native monitoring for local AI agents and Git workspaces. Existing provider limits, credits and cost data are reused rather than reimplemented. Fork-specific releases must not affect the original CodexBar app.
+MapleBar builds on the upstream CodexBar menu-bar application with read-only, native monitoring for local AI agents and Git workspaces. Existing provider limits, credits and cost data are reused rather than reimplemented. Fork-specific releases must not affect the original CodexBar app.
 
 The inherited principles below remain relevant to the upstream components; the current fork scope and remaining limits are in [docs/AGENT_MONITOR.md](docs/AGENT_MONITOR.md) and [docs/architecture.md](docs/architecture.md).
 

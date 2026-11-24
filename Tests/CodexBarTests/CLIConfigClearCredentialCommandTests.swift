@@ -151,7 +151,7 @@ struct CLIConfigClearCredentialCommandTests {
             "CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS": "1",
         ]
         let result = try await SubprocessRunner.run(
-            binary: TestBuildProducts.executableURL(named: "CodexBarCLI").path,
+            binary: TestBuildProducts.executableURL(named: "MapleBarCLI").path,
             arguments: ["config", "clear-credential"] + arguments,
             environment: environment,
             timeout: 15,

@@ -2,7 +2,7 @@ import CodexBarCore
 import Foundation
 
 @main
-enum CodexBarClaudeWebProbe {
+enum MapleBarClaudeWebProbe {
     private static let defaultEndpoints: [String] = [
         "https://claude.ai/api/organizations",
         "https://claude.ai/api/organizations/{orgId}/usage",

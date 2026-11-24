@@ -4,7 +4,7 @@ import Testing
 struct KeychainPromptSafetyAuditTests {
     @Test
     func `app startup resolves shared keychain preferences before constructing settings`() throws {
-        let source = try Self.readRepoFile("Sources/CodexBar/CodexbarApp.swift")
+        let source = try Self.readRepoFile("Sources/CodexBar/MapleBarApp.swift")
         let policy = try #require(source.range(of:
             "KeychainAccessGate.isDisabled = SettingsStore.loadDebugDisableKeychainAccess(userDefaults: .standard)"))
         let settings = try #require(source.range(of: "let settings = SettingsStore()"))

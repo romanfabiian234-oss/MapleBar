@@ -483,9 +483,9 @@ jobs:
 
           echo "CODEXBAR_SQLITE3_LIB_DIR=$sqlite_out/lib" >> "$GITHUB_ENV"
 
-      - name: Build CodexBarCLI (release, Linux musl x86_64)
+      - name: Build MapleBarCLI (release, Linux musl x86_64)
         run: >-
-          swift build -c release --product CodexBarCLI
+          swift build -c release --product MapleBarCLI
           --swift-sdk "$SWIFT_STATIC_LINUX_SDK"
           --triple "$SWIFT_STATIC_LINUX_SDK_TRIPLE"
 
@@ -493,11 +493,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BIN_DIR="$(swift build -c release --product CodexBarCLI \
+          BIN_DIR="$(swift build -c release --product MapleBarCLI \
             --swift-sdk "$SWIFT_STATIC_LINUX_SDK" \
             --triple "$SWIFT_STATIC_LINUX_SDK_TRIPLE" \
             --show-bin-path)"
-          BIN="$BIN_DIR/CodexBarCLI"
+          BIN="$BIN_DIR/MapleBarCLI"
           file "$BIN"
           bash Scripts/check-linux-cli-codex-cost-smoke.sh "$BIN"
 
@@ -583,8 +583,8 @@ jobs:
           hash -r
           swift --version
 
-      - name: Build CodexBarCLI (release, static Swift stdlib)
-        run: swift build -c release --product CodexBarCLI --static-swift-stdlib
+      - name: Build MapleBarCLI (release, static Swift stdlib)
+        run: swift build -c release --product MapleBarCLI --static-swift-stdlib
 
       - name: Swift Test (Linux only)
         run: |
@@ -594,12 +594,12 @@ jobs:
       - name: Verify procfs teardown releases empty read buffers
         run: python3 Scripts/test_linux_procfs_reads.py
 
-      - name: Smoke test CodexBarCLI
+      - name: Smoke test MapleBarCLI
         shell: bash
         run: |
           set -euo pipefail
-          BIN_DIR="$(swift build -c release --product CodexBarCLI --static-swift-stdlib --show-bin-path)"
-          BIN="$BIN_DIR/CodexBarCLI"
+          BIN_DIR="$(swift build -c release --product MapleBarCLI --static-swift-stdlib --show-bin-path)"
+          BIN="$BIN_DIR/MapleBarCLI"
           "$BIN" --help >/dev/null
           "$BIN" --version >/dev/null
           if "$BIN" usage --provider codex --web >/dev/null 2>&1; then
@@ -610,12 +610,12 @@ jobs:
           grep -q "macOS" /tmp/codexbarcli-stderr.txt
           bash Scripts/check-linux-cli-codex-cost-smoke.sh "$BIN"
 
-      - name: Verify CodexBarCLI does not link libxml2
+      - name: Verify MapleBarCLI does not link libxml2
         shell: bash
         run: |
           set -euo pipefail
-          BIN_DIR="$(swift build -c release --product CodexBarCLI --static-swift-stdlib --show-bin-path)"
-          BIN="$BIN_DIR/CodexBarCLI"
+          BIN_DIR="$(swift build -c release --product MapleBarCLI --static-swift-stdlib --show-bin-path)"
+          BIN="$BIN_DIR/MapleBarCLI"
           bash Scripts/check-linux-cli-linkage.sh "$BIN"
 
       - name: Summarize Linux CLI build

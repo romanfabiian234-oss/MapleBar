@@ -50,7 +50,7 @@ struct WidgetProviderMarkAssetTests {
         // Packaging builds the tracked Xcode project, not SwiftPM; its resource phase must ship the marks.
         let project = try String(
             contentsOf: Self.repositoryRoot
-                .appendingPathComponent("WidgetExtension/CodexBarWidgetExtension.xcodeproj/project.pbxproj"),
+                .appendingPathComponent("WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.pbxproj"),
             encoding: .utf8)
         let phaseStart = try #require(project.range(of: "/* Begin PBXResourcesBuildPhase section */"))
         let phaseEnd = try #require(project.range(of: "/* End PBXResourcesBuildPhase section */"))

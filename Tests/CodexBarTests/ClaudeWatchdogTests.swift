@@ -11,7 +11,7 @@ struct ClaudeWatchdogTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let sourceURL = repoRoot.appendingPathComponent("Sources/CodexBarClaudeWatchdog/main.swift")
-        let outputURL = directory.appendingPathComponent("CodexBarClaudeWatchdog")
+        let outputURL = directory.appendingPathComponent("MapleBarClaudeWatchdog")
         let compiler = Process()
         compiler.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         compiler.arguments = ["swiftc", sourceURL.path, "-o", outputURL.path]

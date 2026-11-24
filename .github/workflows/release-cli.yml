@@ -289,13 +289,13 @@ jobs:
 
           echo "CODEXBAR_SQLITE3_LIB_DIR=$sqlite_out/lib" >> "$GITHUB_ENV"
 
-      - name: Build CodexBarCLI (release)
+      - name: Build MapleBarCLI (release)
         id: build
         shell: bash
         run: |
           set -euo pipefail
 
-          BUILD_ARGS=(swift build -c release --product CodexBarCLI)
+          BUILD_ARGS=(swift build -c release --product MapleBarCLI)
           if [[ -n "${{ matrix.swift-sdk }}" ]]; then
             BUILD_ARGS+=(--swift-sdk "${{ matrix.swift-sdk }}" --triple "${{ matrix.swift-sdk-triple }}")
           elif [[ -n "${{ matrix.build-arch }}" ]]; then
@@ -306,7 +306,7 @@ jobs:
           fi
           "${BUILD_ARGS[@]}"
 
-          SHOW_BIN_ARGS=(swift build -c release --product CodexBarCLI --show-bin-path)
+          SHOW_BIN_ARGS=(swift build -c release --product MapleBarCLI --show-bin-path)
           if [[ -n "${{ matrix.swift-sdk }}" ]]; then
             SHOW_BIN_ARGS+=(--swift-sdk "${{ matrix.swift-sdk }}" --triple "${{ matrix.swift-sdk-triple }}")
           elif [[ -n "${{ matrix.build-arch }}" ]]; then
@@ -323,7 +323,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BIN="${{ steps.build.outputs.bin_dir }}/CodexBarCLI"
+          BIN="${{ steps.build.outputs.bin_dir }}/MapleBarCLI"
           bash Scripts/check-linux-cli-linkage.sh "$BIN"
 
       - name: Smoke test CodexBarCLI
@@ -333,7 +333,7 @@ jobs:
           set -euo pipefail
 
           BIN_DIR="${{ steps.build.outputs.bin_dir }}"
-          BIN="$BIN_DIR/CodexBarCLI"
+          BIN="$BIN_DIR/MapleBarCLI"
           CLI_COMMAND=("$BIN")
           if [[ "${{ matrix.platform }}" == "macos" ]]; then
             CLI_COMMAND=(arch "-${{ matrix.asset-arch }}" "$BIN")
@@ -401,7 +401,7 @@ jobs:
 
           BIN_DIR="${{ steps.build.outputs.bin_dir }}"
           OUT_DIR="$(mktemp -d)"
-          install -m 0755 "$BIN_DIR/CodexBarCLI" "$OUT_DIR/CodexBarCLI"
+          install -m 0755 "$BIN_DIR/MapleBarCLI" "$OUT_DIR/CodexBarCLI"
           ln -s "CodexBarCLI" "$OUT_DIR/codexbar"
           printf '%s\n' "${SAFE_REF_NAME#v}" > "$OUT_DIR/VERSION"
           python3 Scripts/acknowledgements.py --text-output "$OUT_DIR/THIRD_PARTY_NOTICES"

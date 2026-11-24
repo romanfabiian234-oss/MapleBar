@@ -90,5 +90,33 @@ assert 'pkill -x "CodexBar"' not in runner
 assert 'delete_keychain_service_items "com.steipete.CodexBar"' not in runner
 assert 'APP_BUNDLE="${ROOT_DIR}/MapleBar.app"' in runner
 assert 'APP_BUNDLE="MapleBar.app"' in signer
-print('MapleBar package identity, release-signature guards, and launch isolation passed.')
+
+# Test the real archive-name expressions without running signing, notarization or a release.
+start = signer.index('ARCHES_VALUE=${ARCHES:-')
+end = signer.index('\nNOTARYTOOL_OPTIONS=', start)
+archive_rules = signer[start:end]
+for arches, label in [('arm64', 'macos-arm64'), ('x86_64', 'macos-x86_64'),
+                      ('arm64 x86_64', 'macos-universal')]:
+    env = dict(os.environ, ROOT=str(Path(sys.argv[1]).resolve().parent.parent), APP_NAME='MapleBar',
+               MARKETING_VERSION='1.3.1', ARCHES=arches)
+    command = ('source "$ROOT/Scripts/release_artifacts.sh"\n' + archive_rules +
+               '\nprintf "%s|%s" "$ZIP_NAME" "$DSYM_ZIP"')
+    result = subprocess.run(['bash', '-eu', '-c', command], env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    expected = f'MapleBar-{label}-1.3.1'
+    assert result.stdout == f'{expected}.zip|{expected}.dSYM.zip', result.stdout
+
+# Leaf helpers use MapleBar SwiftPM module names without moving legacy source directories.
+manifest = (Path(sys.argv[1]).resolve().parent.parent / 'Package.swift').read_text()
+for target, source in [
+    ('MapleBarClaudeWatchdog', 'Sources/CodexBarClaudeWatchdog'),
+    ('MapleBarClaudeWebProbe', 'Sources/CodexBarClaudeWebProbe'),
+]:
+    assert f'.executable(name: "{target}", targets: ["{target}"])' in manifest
+    declaration = f'.executableTarget(\n                name: "{target}",'
+    assert declaration in manifest, f'Missing SwiftPM target {target}'
+    settings = manifest.split(declaration, 1)[1].split('swiftSettings:', 1)[0]
+    assert f'path: "{source}"' in settings, f'{target} source path changed unexpectedly'
+
+print('MapleBar package identity, release guards, archives, helper targets and isolation passed.')
 PY

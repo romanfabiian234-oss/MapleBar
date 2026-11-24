@@ -6,7 +6,14 @@ read_when:
   - Troubleshooting Keychain prompts in dev
 ---
 
-# CodexBar Development Guide
+# MapleBar Development Guide
+
+MapleBar ships its own app, CLI, widget, data and update channel. This document
+also describes inherited CodexBar internals; source directories, SwiftPM modules
+and some diagnostic names still retain their upstream identifiers. Those names
+must not be confused with the installed MapleBar bundle or its release identity.
+For releases, follow [the isolated MapleBar update process](MAPLEBAR_UPDATES.md)
+instead of the upstream release workflow.
 
 ## Quick Start
 
@@ -111,7 +118,7 @@ Key source, test, and packaging paths (not exhaustive):
 ```
 CodexBar/
 ├── Sources/CodexBar/          # Main app (SwiftUI + AppKit)
-│   ├── CodexbarApp.swift      # App entry point
+│   ├── MapleBarApp.swift      # App entry point
 │   ├── StatusItem/            # Menu bar icon, menu rendering, and actions
 │   ├── UsageStore/            # Usage refresh, caching, widgets, and history
 │   ├── Settings/              # Preferences panes and config persistence
@@ -578,7 +585,7 @@ Pin order and workspace-specific `originHash` values do not affect the compariso
 resolve the widget workspace from the repository root and commit both resolved files together:
 
 ```bash
-xcodebuild -resolvePackageDependencies -project WidgetExtension/CodexBarWidgetExtension.xcodeproj
+xcodebuild -resolvePackageDependencies -project WidgetExtension/MapleBarWidgetExtension.xcodeproj
 ```
 
 The check names each drifted package and prints this repair command before packaging can fail with an out-of-date

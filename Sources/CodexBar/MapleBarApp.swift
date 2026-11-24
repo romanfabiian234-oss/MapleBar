@@ -18,7 +18,7 @@ enum CodexBarLaunchMode: Equatable {
 }
 
 @main
-enum CodexBarEntryPoint {
+enum MapleBarEntryPoint {
     @MainActor
     static func main() {
         self.removeAllocatorEnvironmentOverride()
@@ -54,7 +54,7 @@ enum CodexBarEntryPoint {
         } else {
             TerminalLauncher().cleanUpAbandonedConfigs()
         }
-        CodexBarApp.main()
+        MapleBarApp.main()
     }
 
     static func removeAllocatorEnvironmentOverride() {
@@ -63,7 +63,7 @@ enum CodexBarEntryPoint {
     }
 }
 
-struct CodexBarApp: App {
+struct MapleBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var settings: SettingsStore
     @State private var store: UsageStore

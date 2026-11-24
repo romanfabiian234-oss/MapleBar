@@ -251,13 +251,13 @@ public struct OpenAIDashboardBrowserCookieImporter {
     }
 
     private nonisolated static func fullDiskAccessTarget(processName: String, executablePath: String) -> String {
-        guard processName != "CodexBarCLI",
+        guard !["CodexBarCLI", "MapleBarCLI"].contains(processName),
               let appSuffix = executablePath.range(of: ".app/")
         else {
             return "\(processName) (\(executablePath))"
         }
         let appPath = executablePath[..<appSuffix.upperBound].dropLast()
-        return "CodexBar.app (\(appPath))"
+        return "\(URL(fileURLWithPath: String(appPath)).lastPathComponent) (\(appPath))"
     }
 
     nonisolated static func browserCookieLoadTimeoutError(

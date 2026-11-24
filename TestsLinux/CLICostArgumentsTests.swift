@@ -20,7 +20,7 @@ struct CLICostArgumentsTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let binary = URL(fileURLWithPath: CommandLine.arguments[0])
-            .deletingLastPathComponent().appendingPathComponent("CodexBarCLI")
+            .deletingLastPathComponent().appendingPathComponent("MapleBarCLI")
         for periodArguments in [[], ["--period", "month-to-date"]] {
             do {
                 _ = try await SubprocessRunner.run(

@@ -128,8 +128,8 @@ for line in sys.stdin:
 
 
 def main():
-    binaries = list(pathlib.Path(".build").glob("*/debug/CodexBarCLI"))
-    assert len(binaries) == 1, "Expected one local debug CodexBarCLI"
+    binaries = list(pathlib.Path(".build").glob("*/debug/MapleBarCLI"))
+    assert len(binaries) == 1, "Expected one local debug MapleBarCLI"
     with tempfile.TemporaryDirectory(prefix="private-dashboard-fixture-") as directory:
         verify(str(binaries[0].resolve()), pathlib.Path(directory))
 

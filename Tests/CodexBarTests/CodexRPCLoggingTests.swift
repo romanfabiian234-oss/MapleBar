@@ -32,7 +32,7 @@ struct CodexRPCLoggingTests {
         environment: [String: String]) async throws -> String
     {
         let result = try await SubprocessRunner.run(
-            binary: TestBuildProducts.executableURL(named: "CodexBarCLI").path,
+            binary: TestBuildProducts.executableURL(named: "MapleBarCLI").path,
             arguments: ["usage", "--provider", "codex", "--source", "cli", "--json"] + arguments,
             environment: ProcessInfo.processInfo.environment.merging(environment) { _, override in override },
             timeout: 15,

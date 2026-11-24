@@ -48,8 +48,8 @@ tar -xzf CodexBarCLI-v0.17.0-macos-x86_64.tar.gz
 ```
 
 ## Build
-- `./Scripts/package_app.sh` (or `./Scripts/compile_and_run.sh`) bundles `CodexBarCLI` into `CodexBar.app/Contents/Helpers/CodexBarCLI`.
-- Standalone: `swift build -c release --product CodexBarCLI` (binary at `./.build/release/CodexBarCLI`).
+- `./Scripts/package_app.sh` (or `./Scripts/compile_and_run.sh`) bundles `MapleBarCLI` into `MapleBar.app/Contents/Helpers/MapleBarCLI`.
+- Standalone: `swift build -c release --product MapleBarCLI` (binary at `./.build/release/MapleBarCLI`).
 - Dependencies: Swift 6.2+, Commander package (`https://github.com/steipete/Commander`).
 
 ## Configuration
