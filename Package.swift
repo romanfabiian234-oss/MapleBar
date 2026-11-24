@@ -81,6 +81,8 @@ let package = Package(
                     .product(name: "Logging", package: "swift-log"),
                     .product(name: "SweetCookieKit", package: "SweetCookieKit"),
                 ],
+                // Preserve this source path when the module is renamed to MapleBarCore.
+                path: "Sources/CodexBarCore",
                 resources: [
                     .process("Resources"),
                 ],
