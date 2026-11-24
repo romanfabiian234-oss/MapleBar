@@ -54,6 +54,26 @@ class CoreMigrationTests(unittest.TestCase):
             old_test,
         )
 
+    def test_non_swift_test_fixtures_are_not_rewritten(self):
+        fixture = '"@testable import CodexBarCore\\n"'
+        self.assertEqual(rewrite("Scripts/test_maplebar_core_migration_audit.py", fixture), fixture)
+        self.assertEqual(rewrite("Scripts/test_maplebar_core_migrate.py", fixture), fixture)
+
+    def test_generated_manifest_and_upstream_cli_archive_contract(self):
+        generator = "cat <<'SWIFT'\\nimport CodexBarCore\\nSWIFT\\n"
+        self.assertIn("import MapleBarCore", rewrite(
+            "Scripts/regenerate-provider-manifests.sh", generator
+        ))
+        workflow = (
+            f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\\n'
+            f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\\n'
+            f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\\n'
+        )
+        updated = rewrite(".github/workflows/release-cli.yml", workflow)
+        self.assertIn(f'"$BIN_DIR/{RESOURCE_NEW}.bundle"', updated)
+        self.assertIn(f'"$BIN_DIR/{RESOURCE_NEW}.resources"', updated)
+        self.assertIn(f'"$OUT_DIR/{RESOURCE_OLD}.bundle"', updated)
+
     def test_git_patch_is_valid_and_only_changes_tracked_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -70,6 +90,12 @@ class CoreMigrationTests(unittest.TestCase):
                 "Scripts/StoreStress/Package.swift": '.product(name: "CodexBarCore", package: "CodexBar")\n',
                 "WidgetExtension/project.yml": 'product: CodexBarCore\n',
                 "WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.pbxproj": 'productName = CodexBarCore;\n',
+                ".github/workflows/release-cli.yml": (
+                    f'input="$BIN_DIR/{RESOURCE_OLD}.bundle"\\n'
+                    f'fallback="$BIN_DIR/{RESOURCE_OLD}.resources"\\n'
+                    f'output="$OUT_DIR/{RESOURCE_OLD}.bundle"\\n'
+                ),
+                "Scripts/regenerate-provider-manifests.sh": "cat <<'SWIFT'\\nimport CodexBarCore\\nSWIFT\\n",
                 "Sources/CodexBarCore/CodexBarCoreResources.swift": (
                     f'let names = ["{RESOURCE_OLD}", "{RESOURCE_NEW}"]\n'
                 ),
@@ -104,6 +130,12 @@ class CoreMigrationTests(unittest.TestCase):
             )
             self.assertIn("import MapleBarCore", (root / "Sources/Source.swift").read_text())
             self.assertIn('path: "Sources/CodexBarCore"', (root / "Package.swift").read_text())
+            self.assertIn('import MapleBarCore', (
+                root / "Scripts/regenerate-provider-manifests.sh"
+            ).read_text())
+            workflow = (root / ".github/workflows/release-cli.yml").read_text()
+            self.assertIn(f'"$BIN_DIR/{RESOURCE_NEW}.bundle"', workflow)
+            self.assertIn(f'"$OUT_DIR/{RESOURCE_OLD}.bundle"', workflow)
             self.assertIn("import CodexBarCore", untracked.read_text())
             self.assertEqual("Historical Sources/CodexBarCore path\n",
                              (root / "docs/readme.md").read_text())
