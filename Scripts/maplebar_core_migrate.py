@@ -25,21 +25,24 @@ RESOURCE_CONSUMERS = {
     "Scripts/package_app.sh",
     "Scripts/verify_packaged_app_launch.sh",
     "Scripts/test_packaged_app_launch.py",
-    "Scripts/test_acknowledgements.py",
     "Tests/CodexBarTests/ExecutableSearchSecurityTests.swift",
-    ".github/workflows/release-cli.yml",
 }
 SPECIAL_MANIFESTS = {
+    ".github/workflows/release-cli.yml",
+    "Scripts/regenerate-provider-manifests.sh",
     "Package.swift",
     "Scripts/StoreStress/Package.swift",
     "WidgetExtension/project.yml",
     "WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.pbxproj",
 }
-SAFE_TEXT_SUFFIXES = {".swift", ".sh", ".py", ".mjs", ".js", ".ts"}
 IMPORT = re.compile(
-    r"\b(import[ \t]+(?:(?:struct|enum|protocol|class|func|var|let)[ \t]+)?)CodexBarCore\b"
+    r"(?m)^([ \t]*(?:(?:@[A-Za-z_]+(?:\([^)]*\))?)[ \t]+)*import[ \t]+"
+    r"(?:(?:struct|enum|protocol|class|func|var|let)[ \t]+)?)CodexBarCore\b"
 )
-CONDITIONAL = re.compile(r"\bcanImport([ \t]*\([ \t]*)CodexBarCore(?=[ \t]*\))")
+CONDITIONAL = re.compile(
+    r"(?m)^([ \t]*#(?:if|elseif)[ \t]+[^\n]*?\bcanImport[ \t]*\([ \t]*)"
+    r"CodexBarCore(?=[ \t]*\))"
+)
 QUALIFIED = re.compile(r"\bCodexBarCore(?=\.)")
 
 
@@ -69,11 +72,23 @@ def rewrite(path: str, original: str) -> str:
         "WidgetExtension/MapleBarWidgetExtension.xcodeproj/project.pbxproj",
     }:
         result = re.sub(r"\bCodexBarCore\b", MODULE_NEW, result)
-    elif Path(path).suffix in SAFE_TEXT_SUFFIXES:
+    elif path == ".github/workflows/release-cli.yml":
+        # The upstream CLI asset still ships the legacy bundle name. Only the
+        # source produced by SwiftPM changes; preserve the external archive.
+        for ext in ("bundle", "resources"):
+            original_source = f'"$BIN_DIR/{RESOURCE_OLD}.{ext}"'
+            if result.count(original_source) != 1:
+                raise ValueError(f"Expected upstream resource source missing: {ext}")
+            result = result.replace(original_source, f'"$BIN_DIR/{RESOURCE_NEW}.{ext}"')
+    elif path == "Scripts/regenerate-provider-manifests.sh":
+        generated_import = "import CodexBarCore\n"
+        if result.count(generated_import) != 1:
+            raise ValueError("Expected one generated manifest import")
+        result = result.replace(generated_import, "import MapleBarCore\n")
+    elif path.endswith(".swift"):
         result = IMPORT.sub(lambda m: m.group(1) + MODULE_NEW, result)
-        result = CONDITIONAL.sub(lambda m: "canImport" + m.group(1) + MODULE_NEW, result)
-        if path.endswith(".swift"):
-            result = QUALIFIED.sub(MODULE_NEW, result)
+        result = CONDITIONAL.sub(lambda m: m.group(1) + MODULE_NEW, result)
+        result = QUALIFIED.sub(MODULE_NEW, result)
 
     if path in RESOURCE_CONSUMERS:
         result = result.replace(RESOURCE_OLD, RESOURCE_NEW)
@@ -95,9 +110,7 @@ def planned_changes(root: Path) -> dict[str, tuple[str, str]]:
         file = root / path
         if file.is_symlink() or not file.is_file():
             continue
-        if path not in SPECIAL_MANIFESTS | RESOURCE_CONSUMERS and (
-            Path(path).suffix not in SAFE_TEXT_SUFFIXES
-        ):
+        if path not in SPECIAL_MANIFESTS | RESOURCE_CONSUMERS and not path.endswith(".swift"):
             continue
         try:
             before = file.read_text(encoding="utf-8")
