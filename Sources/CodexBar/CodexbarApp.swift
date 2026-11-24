@@ -274,12 +274,12 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     }
 
     func checkForUpdates(_ sender: Any?) {
-        guard !self.updateStatus.isInstalling else { return }
+        guard !self.updateStatus.isInstalling, self.localBuildTask == nil else { return }
         if self.updateStatus.isUpdateReady || self.localBuildKey == nil {
             self.presentSparkleCheck(sender)
             return
         }
-        guard self.localBuildTask == nil, let key = self.localBuildKey else { return }
+        guard let key = self.localBuildKey else { return }
         self.updateStatus.localBuildMessage = L("Checking for updates…")
         let installedBuild = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init)
         self.localBuildTask = Task { [weak self] in
@@ -287,8 +287,9 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
                 [weak self] snapshot in
                 self?.showLocalBuildProgress(snapshot)
             }
-            guard let self, !Task.isCancelled else { return }
+            guard let self else { return }
             defer { self.localBuildTask = nil }
+            guard !Task.isCancelled else { return }
             switch outcome {
             case .checkPublished:
                 // A scheduled Sparkle cycle may still be active when the worker publishes.
@@ -338,11 +339,15 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
 
     func installUpdate() {
         // An already available update must not start another source build.
+        // Cancel only this observer, not the independent release worker.
+        self.localBuildTask?.cancel()
+        self.updateStatus.localBuildMessage = nil
         self.presentSparkleCheck(nil)
     }
 
     func checkForUpdatesFromRefresh() {
-        guard self.updateStatus.isUpdateReady || self.controller.updater.canCheckForUpdates else { return }
+        guard self.localBuildKey != nil || self.updateStatus.isUpdateReady ||
+            self.controller.updater.canCheckForUpdates else { return }
         self.checkForUpdates(nil)
     }
 
