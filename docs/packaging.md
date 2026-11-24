@@ -29,7 +29,9 @@ The upstream GitHub release workflow is **not** the MapleBar publication procedu
 - Core, app, CLI and widget SwiftPM targets and resource bundles still use inherited
   `CodexBar*` names. The `MapleBarClaudeWatchdog` and `MapleBarClaudeWebProbe` leaf
   targets now use fork-specific module names, but keep their legacy source paths.
-  In particular, `CodexBar_CodexBarCore.bundle` remains required beside the helper CLI.
+  The current build requires `CodexBar_CodexBarCore.bundle` beside the helper CLI.
+  The source-level resolver also accepts `CodexBar_MapleBarCore.bundle` in preparation
+  for a later core module migration; packaging is not yet switched to that name.
   Do not rename the remaining modules without migrating imports, producers, readers and tests.
 - `Scripts/verify_packaged_app_launch.sh` checks packaged resources, CLI access and
   AppKit liveness with an isolated temporary home; it must not access real credentials.
