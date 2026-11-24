@@ -24,58 +24,30 @@ frames in reports and compare them with a healthy item on the same OS before att
 
 ## Reporter capture
 
-Use a maintainer-signed diagnostic app. For #3377, preserve the production `com.steipete.codexbar` identity and Developer ID; an ordinary debug package has a different identity and serves only as a control. Do not reset preferences or move group containers.
+Use the exact MapleBar build being investigated. For a production-identity issue, the separate debug
+identity is a control only. Do not reset preferences, move group containers or use the upstream CodexBar identity.
 
-Quit the existing CodexBar instance once before starting the diagnostic copy, so two instances do not compete
-for the same autosave name. Then launch the supplied app through LaunchServices (adjust the app path), avoiding
-the terminal's process responsibility being inherited by a directly executed app:
+Quit the diagnostic app's existing instance normally before launching the same bundle, so duplicate instances
+do not compete for its autosave name. Launch through LaunchServices (adjust the app path):
 
 ```sh
 umask 077
-open -a /path/to/CodexBar.app \
+open -a /path/to/MapleBar.app \
   --env CODEXBAR_STATUS_ITEM_DIAGNOSTICS=1 \
-  --stdout "$HOME/Desktop/codexbar-status-items.jsonl"
+  --stdout "$HOME/Desktop/maplebar-status-items.jsonl"
 ```
 
-Wait at least 20 seconds. Record whether the icon appeared, whether Bartender was running, and whether the
-allow-list toggle remained on. Quit the diagnostic app normally, then return to the installed app.
-No persistent environment or settings change is needed.
-Inspect the JSON file before sharing it; send it with the build commit and the observed symptom. Do not attach
-unrelated application logs. Repeat once with Bartender already quit only if the first capture is inconclusive.
+Record whether the icon appeared after startup settled, whether Bartender was running, and whether the
+allow-list toggle remained on. Quit the diagnostic app normally. Inspect the JSON before sharing it with
+the build commit and observed symptom. Do not attach unrelated application logs.
 
 ## Maintainer build recipe
 
-Build **debug only** from the diagnostic commit. A local control build can use
-`CODEXBAR_SIGNING=identity ./Scripts/package_app.sh debug`; it does not relaunch the app, but its
-`com.steipete.codexbar.debug` identity cannot establish a fix for the production identity.
+For an isolated control build, use the existing `./START.command` preview procedure. To collect startup
+diagnostics, quit that preview normally and use the capture command above with its exact bundle path.
+The debug identity `com.romanfabiian.maplebar.debug` cannot establish a production-identity fix.
 
-For the reporter's production-identity comparison, stage a copy of a current official signed bundle and replace
-only its main executable and SwiftPM resources. The template must use this checkout's dependency versions.
-Run these commands in the diagnostic checkout; no command launches or overwrites the installed app:
-
-```sh
-swift build --configuration debug --jobs 2 --product MapleBar
-diagnostic_bin_dir="$(swift build --configuration debug --show-bin-path)"
-mkdir -p .build/control-center-diagnostic
-codesign -d --entitlements :- /Applications/CodexBar.app \
-  > .build/control-center-diagnostic/entitlements.plist 2>/dev/null
-ditto /Applications/CodexBar.app .build/control-center-diagnostic/CodexBar.app
-cp "$diagnostic_bin_dir/MapleBar" .build/control-center-diagnostic/CodexBar.app/Contents/MacOS/CodexBar
-install_name_tool -add_rpath '@executable_path/../Frameworks' \
-  .build/control-center-diagnostic/CodexBar.app/Contents/MacOS/CodexBar
-for bundle in "$diagnostic_bin_dir"/*.bundle; do
-  ditto "$bundle" ".build/control-center-diagnostic/CodexBar.app/Contents/Resources/$(basename "$bundle")"
-done
-/usr/libexec/PlistBuddy -c "Set :CodexGitCommit $(git rev-parse HEAD)" \
-  .build/control-center-diagnostic/CodexBar.app/Contents/Info.plist
-codesign --force --timestamp --options runtime \
-  --entitlements .build/control-center-diagnostic/entitlements.plist \
-  --sign 'Developer ID Application: Peter Steinberger (Y5PE65HELJ)' \
-  .build/control-center-diagnostic/CodexBar.app
-codesign --verify --deep --strict .build/control-center-diagnostic/CodexBar.app
-```
-
-Use the normal [notarization instructions](RELEASING.md) for any externally delivered artifact, without
-publishing a release or updating the appcast. Do not give a reporter an unsigned/ad-hoc replacement or tell them
-to bypass Gatekeeper. The recipe requires the maintainer's signing identity; a reporter should receive the
-finished signed/notarized artifact. Building and tracing are diagnostics, not a demonstrated fix for #3377.
+For a production comparison, use the independent MapleBar packaging and validation procedure in
+[MapleBar updates](MAPLEBAR_UPDATES.md). Never modify the installed CodexBar bundle, copy its
+entitlements into MapleBar, or attempt to sign with the upstream maintainer's certificate.
+Building and tracing alone do not establish a fix.
