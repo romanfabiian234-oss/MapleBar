@@ -111,7 +111,7 @@ Key source, test, and packaging paths (not exhaustive):
 ```
 CodexBar/
 ├── Sources/CodexBar/          # Main app (SwiftUI + AppKit)
-│   ├── CodexbarApp.swift      # App entry point
+│   ├── MapleBarApp.swift      # App entry point
 │   ├── StatusItem/            # Menu bar icon, menu rendering, and actions
 │   ├── UsageStore/            # Usage refresh, caching, widgets, and history
 │   ├── Settings/              # Preferences panes and config persistence

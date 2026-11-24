@@ -42,7 +42,7 @@ unverified; see [MapleBar updates](MAPLEBAR_UPDATES.md).
 - `Sources/CodexBarClaudeWebProbe`: CLI helper to diagnose Claude web fetches.
 
 ## Entry points
-- `CodexBarApp`: SwiftUI keepalive + Settings scene.
+- `MapleBarApp`: SwiftUI keepalive + Settings scene.
 - `AppDelegate`: wires status controller, Sparkle updater, notifications.
 - Status items are created on the main actor from `applicationDidFinishLaunching`; see
   [status-item startup diagnostics](status-item-diagnostics.md) for opt-in lifecycle and Control Center traces.

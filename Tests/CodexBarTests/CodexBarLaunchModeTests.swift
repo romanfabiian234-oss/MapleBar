@@ -19,7 +19,7 @@ struct CodexBarLaunchModeTests {
         let before = ProcessInfo.processInfo.environment[key]
         #expect(before == "0")
 
-        CodexBarEntryPoint.removeAllocatorEnvironmentOverride()
+        MapleBarEntryPoint.removeAllocatorEnvironmentOverride()
 
         let inherited = ProcessInfo.processInfo.environment[key]
         #expect(inherited == nil)
