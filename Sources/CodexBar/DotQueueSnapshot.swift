@@ -60,8 +60,11 @@ struct DotQueueSource: Codable, Equatable, Sendable {
     func nextScheduledEstimate(after now: Date, calendar: Calendar = .current) -> Date? {
         guard let hourlyMinute else { return nil }
         return calendar.nextDate(
-            after: now, matching: DateComponents(minute: hourlyMinute, second: 0),
-            matchingPolicy: .nextTime, repeatedTimePolicy: .first, direction: .forward)
+            after: now,
+            matching: DateComponents(minute: hourlyMinute, second: 0),
+            matchingPolicy: .nextTime,
+            repeatedTimePolicy: .first,
+            direction: .forward)
     }
 
     var endpoint: String {

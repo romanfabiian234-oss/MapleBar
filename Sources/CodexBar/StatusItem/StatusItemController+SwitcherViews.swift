@@ -77,14 +77,7 @@ final class ProviderSwitcherView: NSView {
                 image: showsIcons ? Self.pluginSwitcherImage(plugin, iconProvider: pluginIconProvider) : nil,
                 title: plugin.manifest.name)
         })
-        if includesDots {
-            let image = showsIcons
-                ? NSImage(systemSymbolName: "point.3.connected.trianglepath.dotted", accessibilityDescription: "Dots")
-                : nil
-            image?.isTemplate = true
-            image?.size = NSSize(width: 16, height: 16)
-            segments.append(Segment(selection: .dots, image: image, title: "Dots"))
-        }
+        if includesDots { segments.append(Self.dotsSegment(showsIcons: showsIcons)) }
         if includesOverview {
             let overviewIcon = showsIcons ? Self.overviewIcon() : nil
             overviewIcon?.isTemplate = true
@@ -681,6 +674,15 @@ final class ProviderSwitcherView: NSView {
             }
             self.updateQuotaIndicatorVisibility(for: button)
         }
+    }
+
+    private static func dotsSegment(showsIcons: Bool) -> Segment {
+        let image = showsIcons
+            ? NSImage(systemSymbolName: "point.3.connected.trianglepath.dotted", accessibilityDescription: "Dots")
+            : nil
+        image?.isTemplate = true
+        image?.size = NSSize(width: 16, height: 16)
+        return Segment(selection: .dots, image: image, title: "Dots")
     }
 
     private func remainingPercent(for selection: ProviderSwitcherSelection) -> Double? {

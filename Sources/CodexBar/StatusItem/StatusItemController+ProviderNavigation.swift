@@ -92,6 +92,36 @@ extension StatusItemController {
         }
     }
 
+    func applyMenuSwitcherSelection(_ selection: ProviderSwitcherSelection) -> UsageProvider? {
+        var provider: UsageProvider?
+        self.preservingMergedSwitcherContentCachesDuringInvalidation {
+            self.dotQueueTabSelected = selection == .dots
+            switch selection {
+            case .overview:
+                self.settings.mergedMenuLastSelectedWasOverview = true
+                provider = self.resolvedMenuProvider()
+            case .dots:
+                break
+            case let .provider(selectedProvider):
+                self.settings.mergedMenuLastSelectedWasOverview = false
+                self.selectedMenuProvider = selectedProvider
+                provider = selectedProvider.firstPartyProvider
+            }
+            switch selection {
+            case .overview:
+                // Provider-specific by design: Codex is the persisted fallback for an empty overview.
+                self.lastMenuProvider = (provider ?? .codex).instanceID
+            case .dots:
+                break
+            case let .provider(provider):
+                self.lastMenuProvider = provider
+            }
+            self.lastMergedSwitcherSelection = selection
+            self.refreshProviderSelectionDependentUI(deferRendering: true)
+        }
+        return provider
+    }
+
     private func navigationResolvedProvider(enabledProviders: [UsageProvider]) -> UsageProvider? {
         if enabledProviders.isEmpty {
             return .codex

@@ -24,7 +24,8 @@ enum DotQueueReader {
         env["GH_NO_UPDATE_NOTIFIER"] = "1"
         env["NO_COLOR"] = "1"
         let result = try await SubprocessRunner.run(
-            binary: path, arguments: [
+            binary: path,
+            arguments: [
                 "api",
                 "--hostname",
                 "github.com",
@@ -34,7 +35,10 @@ enum DotQueueReader {
                 "Accept: application/vnd.github.raw+json",
                 source.endpoint,
             ],
-            environment: env, timeout: 8, maxOutputBytes: 262_144, label: "dot-queue-read")
+            environment: env,
+            timeout: 8,
+            maxOutputBytes: 262_144,
+            label: "dot-queue-read")
         return try DotQueueSnapshot.decode(Data(result.stdout.utf8))
     }
 }
@@ -47,7 +51,9 @@ final class DotQueuePresenter: NSObject, NSWindowDelegate {
     func present() {
         let window = self.window ?? NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 580, height: 530),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false)
         if self.window == nil {
             window.title = dotQueueText("dot_queue_title")
             window.identifier = NSUserInterfaceItemIdentifier("com.romanfabiian.maplebar.dot-queue")
