@@ -1,7 +1,10 @@
 # Dot activity in MapleBar
 
-Choose **Dot activity…** in the menu, next to **Agent Monitor…**. The local
-agent monitor remains unchanged. Enter a GitHub `owner/repository`, branch
+Choose **Dots** in the merged provider switcher for a compact dashboard in the
+style of Codex. For setup and the full task details choose **Dot activity…**
+next to **Agent Monitor…**. The local agent monitor remains unchanged.
+Dots quota and cost are not inferred from Codex, and the progress bar counts
+completed queue tasks, not tokens or allowance. Enter a GitHub `owner/repository`, branch
 and JSON path. For an hourly schedule you may also set a minute and paste
 the ChatGPT scheduled-task link. The minute is an estimate, not scheduler telemetry;
 the schedule link is the authoritative view of the scheduler. This panel observes

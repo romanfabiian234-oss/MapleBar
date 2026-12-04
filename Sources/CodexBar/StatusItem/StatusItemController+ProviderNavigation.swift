@@ -46,6 +46,7 @@ extension StatusItemController {
 
         let includesOverview = self.includesOverviewTab(enabledProviders: enabledProviders)
         var selections = switcherProviderIDs.map { ProviderSwitcherSelection.provider($0) }
+        selections.append(.dots)
         if includesOverview {
             selections.insert(.overview, at: 0)
         }
@@ -61,15 +62,20 @@ extension StatusItemController {
         let menuProvider: UsageProvider? = switch selection {
         case .overview:
             self.navigationResolvedProvider(enabledProviders: enabledProviders) ?? .codex
+        case .dots:
+            nil
         case let .provider(instanceID):
             instanceID.firstPartyProvider
         }
         self.preservingMergedSwitcherContentCachesDuringInvalidation {
+            self.dotQueueTabSelected = selection == .dots
             switch selection {
             case .overview:
                 self.settings.mergedMenuLastSelectedWasOverview = true
                 self.lastMenuProvider =
                     (self.navigationResolvedProvider(enabledProviders: enabledProviders) ?? .codex).instanceID
+            case .dots:
+                break
             case let .provider(provider):
                 self.settings.mergedMenuLastSelectedWasOverview = false
                 self.selectedMenuProvider = provider

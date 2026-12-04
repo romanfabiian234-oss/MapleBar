@@ -64,6 +64,7 @@ extension StatusItemController {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        self.dotQueueCard(in: menu)?.setTracking(true)
         if menu.supermenu == nil {
             // Records interaction and may bring an adaptive timer forward; never refreshes
             // synchronously. Root opens only: hover-opening a hosted chart submenu must not kick
@@ -184,6 +185,7 @@ extension StatusItemController {
     }
 
     func forgetClosedMenu(_ menu: NSMenu) {
+        self.dotQueueCard(in: menu)?.setTracking(false)
         let key = ObjectIdentifier(menu)
         let wasMergedMenu = menu === self.mergedMenu
 
@@ -236,15 +238,17 @@ extension StatusItemController {
         let includesOverview = self.includesOverviewTab(enabledProviders: enabledProviders)
         let switcherSelection = self.resolvedMergedMenuSelection(enabledProviders: enabledProviders)
         let isOverviewSelected = switcherSelection == .overview
+        let isDotsSelected = switcherSelection == .dots
         let isPluginSelected = Self.isUserPluginSelection(switcherSelection)
         let selectedProvider: UsageProvider? = switch switcherSelection {
         case .overview: self.resolvedMenuProvider(enabledProviders: enabledProviders)
+        case .dots: nil
         case let .provider(instanceID): instanceID.firstPartyProvider
         case nil: provider
         }
         // Provider-specific by design: Codex remains the empty merged-menu selection fallback.
         let currentProvider = selectedProvider ?? enabledProviders.first ?? .codex
-        let suppressAccountSwitchers = isOverviewSelected || isPluginSelected
+        let suppressAccountSwitchers = isOverviewSelected || isPluginSelected || isDotsSelected
         let rawCodexAccountDisplay = suppressAccountSwitchers ? nil : self.codexAccountMenuDisplay(for: currentProvider)
         let codexAccountDisplay = suppressAccountSwitchers
             ? nil
@@ -259,7 +263,7 @@ extension StatusItemController {
             showAllAccounts: showAllAccounts)
         let descriptor = self.makeMenuDescriptor(
             provider: selectedProvider,
-            includeContextualActions: !isOverviewSelected && !isPluginSelected,
+            includeContextualActions: !suppressAccountSwitchers,
             selection: switcherSelection)
         let menuWidth = self.menuCardWidth(
             for: enabledProviders,
@@ -817,6 +821,10 @@ extension StatusItemController {
         switcherSelection: ProviderSwitcherSelection,
         captureMenu: NSMenu? = nil)
     {
+        if switcherSelection == .dots {
+            self.addDotQueueTab(to: menu, width: context.menuWidth)
+            return
+        }
         if case let .provider(instanceID) = switcherSelection,
            UserProviderPluginRegistry.plugin(for: instanceID) != nil
         {
@@ -1008,6 +1016,7 @@ extension StatusItemController {
             pluginProviders: self.topLevelUserProviderPlugins(),
             selected: selected,
             includesOverview: includesOverview,
+            includesDots: true,
             width: width,
             showsIcons: self.settings.switcherShowsIcons,
             iconProvider: { [weak self] provider in
@@ -1024,10 +1033,13 @@ extension StatusItemController {
                 MenuSwitchFlickerProbe.debugLog("onSelect \(selection)")
                 var provider: UsageProvider?
                 self.preservingMergedSwitcherContentCachesDuringInvalidation {
+                    self.dotQueueTabSelected = selection == .dots
                     switch selection {
                     case .overview:
                         self.settings.mergedMenuLastSelectedWasOverview = true
                         provider = self.resolvedMenuProvider()
+                    case .dots:
+                        break
                     case let .provider(selectedProvider):
                         self.settings.mergedMenuLastSelectedWasOverview = false
                         self.selectedMenuProvider = selectedProvider
@@ -1037,6 +1049,8 @@ extension StatusItemController {
                     case .overview:
                         // Provider-specific by design: Codex is the persisted fallback for an empty overview.
                         self.lastMenuProvider = (provider ?? .codex).instanceID
+                    case .dots:
+                        break
                     case let .provider(provider):
                         self.lastMenuProvider = provider
                     }
@@ -1269,7 +1283,7 @@ extension StatusItemController {
         let switcherProviderCount = self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders).count
         if self.shouldMergeIcons,
            switcherProviderCount > 1,
-           Self.isUserPluginSelection(selection)
+           Self.isUserPluginSelection(selection) || selection == .dots
         {
             return []
         }

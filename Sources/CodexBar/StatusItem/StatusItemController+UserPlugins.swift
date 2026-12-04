@@ -53,6 +53,9 @@ extension StatusItemController {
         enabledProviders: [UsageProvider],
         includesOverview: Bool) -> ProviderSwitcherSelection
     {
+        if self.dotQueueTabSelected, self.switcherProviderIDs(enabledFirstPartyProviders: enabledProviders).count > 1 {
+            return .dots
+        }
         if includesOverview, self.settings.mergedMenuLastSelectedWasOverview {
             return .overview
         }

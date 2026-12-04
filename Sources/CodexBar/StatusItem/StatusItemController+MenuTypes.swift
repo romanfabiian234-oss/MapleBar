@@ -17,7 +17,7 @@ extension StatusItemController {
 extension ProviderSwitcherSelection {
     var provider: UsageProvider? {
         switch self {
-        case .overview:
+        case .overview, .dots:
             nil
         case let .provider(instanceID):
             instanceID.firstPartyProvider
@@ -26,7 +26,7 @@ extension ProviderSwitcherSelection {
 
     var instanceID: ProviderInstanceID? {
         switch self {
-        case .overview: nil
+        case .overview, .dots: nil
         case let .provider(instanceID): instanceID
         }
     }

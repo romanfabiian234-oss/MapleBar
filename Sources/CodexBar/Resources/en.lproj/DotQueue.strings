@@ -37,3 +37,7 @@
 "dot_queue_cli_missing" = "GitHub CLI (gh) is not installed in a supported location.";
 "dot_queue_invalid_snapshot" = "GitHub returned an unsupported queue file.";
 "dot_queue_unreachable" = "Couldn't read GitHub. Check network and your GitHub CLI login.";
+"dot_queue_tab_connect_hint" = "Open Dot activity below to connect your project queue.";
+"dot_queue_private_limits_unknown" = "Dots limits are unavailable; Codex limits are separate.";
+"dot_queue_completion_accessibility" = "Tasks completed";
+"dot_queue_tab_queued" = "Queued";
