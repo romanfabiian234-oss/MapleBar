@@ -82,6 +82,7 @@ struct MenuDescriptor {
         case openCodexWorkspaces
         case openOpenAILiveUsage
         case openAgentMonitor
+        case openDotQueue
         case settings
         case providerSettings(UsageProvider)
         case about
@@ -663,6 +664,7 @@ struct MenuDescriptor {
         entries.append(contentsOf: [
             .action(L("Refresh"), .refresh),
             .action("Agent Monitor…", .openAgentMonitor),
+            .action(dotQueueText("dot_queue_title"), .openDotQueue),
             .action(L("Settings..."), .settings),
             .action(aboutLabel, .about),
             .action(L("Quit"), .quit),
@@ -839,6 +841,7 @@ extension MenuDescriptor.MenuAction {
         case .openCodexWorkspaces: MenuDescriptor.MenuActionSystemImage.workspaces.rawValue
         case .openOpenAILiveUsage: MenuDescriptor.MenuActionSystemImage.liveUsage.rawValue
         case .openAgentMonitor: MenuDescriptor.MenuActionSystemImage.agentMonitor.rawValue
+        case .openDotQueue: "point.3.connected.trianglepath.dotted"
         case .copyError: MenuDescriptor.MenuActionSystemImage.copyError.rawValue
         case .focusAgentSession:
             nil
