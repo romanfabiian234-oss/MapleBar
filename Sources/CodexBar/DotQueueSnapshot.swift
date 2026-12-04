@@ -39,8 +39,8 @@ struct DotQueueSource: Codable, Equatable, Sendable {
         guard let c = URLComponents(string: value), c.scheme == "https", c.host == "chatgpt.com",
               c.user == nil, c.password == nil, c.port == nil, c.query == nil, c.fragment == nil,
               c.percentEncodedPath.range(
-                of: #"^/scheduled/automation/[a-fA-F0-9-]{16,64}$"#,
-                options: .regularExpression) != nil
+                  of: #"^/scheduled/automation/[a-fA-F0-9-]{16,64}$"#,
+                  options: .regularExpression) != nil
         else { return nil }
         return c.url
     }
@@ -129,7 +129,9 @@ struct DotQueueSnapshot: Decodable, Sendable {
         return snapshot
     }
 
-    var unfinished: [QueueTask] { self.tasks.filter { $0.state != "done" } }
+    var unfinished: [QueueTask] {
+        self.tasks.filter { $0.state != "done" }
+    }
 
     func isReady(_ task: QueueTask) -> Bool {
         let done = Set(self.tasks.filter { $0.state == "done" }.map(\.id))

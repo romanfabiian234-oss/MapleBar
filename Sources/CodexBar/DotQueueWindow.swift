@@ -10,15 +10,30 @@ private enum DotQueueReader {
         guard let path = locations.first(where: FileManager.default.isExecutableFile(atPath:))
         else { throw ReadError.missingCLI }
         var env = ProcessInfo.processInfo.environment
-        for key in ["GH_HOST", "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GH_DEBUG"] {
+        for key in [
+            "GH_HOST",
+            "GH_TOKEN",
+            "GITHUB_TOKEN",
+            "GH_ENTERPRISE_TOKEN",
+            "GITHUB_ENTERPRISE_TOKEN",
+            "GH_DEBUG",
+        ] {
             env.removeValue(forKey: key)
         }
         env["GH_PROMPT_DISABLED"] = "1"
         env["GH_NO_UPDATE_NOTIFIER"] = "1"
         env["NO_COLOR"] = "1"
         let result = try await SubprocessRunner.run(
-            binary: path, arguments: ["api", "--hostname", "github.com", "--method", "GET",
-                                      "-H", "Accept: application/vnd.github.raw+json", source.endpoint],
+            binary: path, arguments: [
+                "api",
+                "--hostname",
+                "github.com",
+                "--method",
+                "GET",
+                "-H",
+                "Accept: application/vnd.github.raw+json",
+                source.endpoint,
+            ],
             environment: env, timeout: 8, maxOutputBytes: 262_144, label: "dot-queue-read")
         return try DotQueueSnapshot.decode(Data(result.stdout.utf8))
     }
@@ -79,8 +94,12 @@ private struct DotQueueView: View {
     private var source: DotQueueSource? {
         guard let value = try? JSONDecoder().decode(DotQueueSource.self, from: Data(self.storedSource.utf8))
         else { return nil }
-        return DotQueueSource(repository: value.repository, branch: value.branch, path: value.path,
-                              hourlyMinute: value.hourlyMinute, scheduleLink: value.scheduleLink)
+        return DotQueueSource(
+            repository: value.repository,
+            branch: value.branch,
+            path: value.path,
+            hourlyMinute: value.hourlyMinute,
+            scheduleLink: value.scheduleLink)
     }
 
     var body: some View {
@@ -148,7 +167,7 @@ private struct DotQueueView: View {
                             Text(verbatim: task.id).fontWeight(.medium)
                             Spacer()
                             Text(dotQueueText(snapshot.lease?.id == task.id && status == .reserved
-                                ? "dot_queue_reserved" : Self.taskStatus(task, snapshot: snapshot)))
+                                    ? "dot_queue_reserved" : Self.taskStatus(task, snapshot: snapshot)))
                                 .foregroundStyle(.secondary)
                         }
                         .font(.subheadline)
@@ -262,8 +281,12 @@ private struct DotQueueView: View {
         let minute = self.minute.trimmingCharacters(in: .whitespacesAndNewlines)
         let schedule = self.schedule.trimmingCharacters(in: .whitespacesAndNewlines)
         guard minute.isEmpty || Int(minute) != nil,
-              let config = DotQueueSource(repository: self.repository, branch: self.branch, path: self.path,
-                                         hourlyMinute: Int(minute), scheduleLink: schedule.isEmpty ? nil : schedule),
+              let config = DotQueueSource(
+                  repository: self.repository,
+                  branch: self.branch,
+                  path: self.path,
+                  hourlyMinute: Int(minute),
+                  scheduleLink: schedule.isEmpty ? nil : schedule),
               let data = try? JSONEncoder().encode(config), let value = String(data: data, encoding: .utf8)
         else {
             self.invalidInput = true
