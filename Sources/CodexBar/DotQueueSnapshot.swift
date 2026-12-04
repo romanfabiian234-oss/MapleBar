@@ -24,6 +24,16 @@ struct DotQueueSource: Codable, Equatable, Sendable {
         self.scheduleLink = scheduleLink
     }
 
+    static func saved(_ value: String) -> Self? {
+        guard let decoded = try? JSONDecoder().decode(Self.self, from: Data(value.utf8)) else { return nil }
+        return Self(
+            repository: decoded.repository,
+            branch: decoded.branch,
+            path: decoded.path,
+            hourlyMinute: decoded.hourlyMinute,
+            scheduleLink: decoded.scheduleLink)
+    }
+
     private static func validComponents(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.count <= 180
             && value.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { part in

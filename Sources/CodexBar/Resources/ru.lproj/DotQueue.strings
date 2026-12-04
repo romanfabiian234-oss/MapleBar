@@ -37,3 +37,7 @@
 "dot_queue_cli_missing" = "GitHub CLI (gh) не найден.";
 "dot_queue_invalid_snapshot" = "GitHub вернул неподдерживаемый файл очереди.";
 "dot_queue_unreachable" = "Не удалось прочитать GitHub. Проверь сеть и вход в GitHub CLI.";
+"dot_queue_tab_connect_hint" = "Открой «Активность Dot…» ниже, чтобы подключить очередь проекта.";
+"dot_queue_private_limits_unknown" = "Лимиты Dots недоступны. У Codex отдельные лимиты.";
+"dot_queue_completion_accessibility" = "Выполнено задач";
+"dot_queue_tab_queued" = "В очереди";

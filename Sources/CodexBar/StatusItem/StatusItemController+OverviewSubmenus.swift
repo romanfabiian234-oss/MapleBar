@@ -51,8 +51,10 @@ extension StatusItemController {
     }
 
     func selectOverviewProvider(_ provider: ProviderInstanceID, menu: NSMenu) {
-        if !self.settings.mergedMenuLastSelectedWasOverview, self.selectedMenuProvider == provider { return }
+        if !self.dotQueueTabSelected, !self.settings.mergedMenuLastSelectedWasOverview,
+           self.selectedMenuProvider == provider { return }
         self.preservingMergedSwitcherContentCachesDuringInvalidation {
+            self.dotQueueTabSelected = false
             self.settings.mergedMenuLastSelectedWasOverview = false
             self.lastMergedSwitcherSelection = .provider(provider)
             self.selectedMenuProvider = provider

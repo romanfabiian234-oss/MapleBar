@@ -20,6 +20,7 @@ extension StatusItemController {
     }
 
     func isRefreshActionInFlight(for menu: NSMenu) -> Bool {
+        if self.dotQueueCard(in: menu) != nil { return false }
         if self.store.hasForcedRefreshEnrichmentInFlight || self.store.isRefreshing {
             return true
         }
@@ -49,7 +50,8 @@ extension StatusItemController {
         guard self.shouldMergeIcons else { return false }
         if let mergedMenu = self.mergedMenu, menu !== mergedMenu { return false }
         let providers = self.store.enabledFirstPartyProvidersForDisplay()
-        return self.includesOverviewTab(enabledProviders: providers) &&
-            self.settings.mergedMenuLastSelectedWasOverview
+        return self.resolvedSwitcherSelection(
+            enabledProviders: providers, includesOverview: self.includesOverviewTab(enabledProviders: providers))
+            == .overview
     }
 }

@@ -153,6 +153,10 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
     }
 
     func refreshMenuProviderNow(in menu: NSMenu?) {
+        if let card = self.dotQueueCard(in: menu) {
+            card.refreshNow()
+            return
+        }
         let originatingMenuID = menu.map(ObjectIdentifier.init)
         let originatingMenuInteractionGeneration = originatingMenuID.flatMap {
             self.menuSession.menuInteractionGeneration(for: $0)
@@ -169,6 +173,10 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
     {
         let menu = self.openMenus[menuID] ?? self.mergedMenu.flatMap {
             ObjectIdentifier($0) == menuID ? $0 : nil
+        }
+        if let card = self.dotQueueCard(in: menu) {
+            card.refreshNow()
+            return
         }
         let provider = menu.flatMap { self.manualRefreshProvider(for: $0) } ?? self.menuProviders[menuID]
         self.startManualRefresh(

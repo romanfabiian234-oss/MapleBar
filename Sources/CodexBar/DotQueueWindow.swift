@@ -2,7 +2,7 @@ import AppKit
 import CodexBarCore
 import SwiftUI
 
-private enum DotQueueReader {
+enum DotQueueReader {
     enum ReadError: Error { case missingCLI }
 
     static func fetch(_ source: DotQueueSource) async throws -> DotQueueSnapshot {
@@ -92,14 +92,7 @@ private struct DotQueueView: View {
     @State private var invalidInput = false
 
     private var source: DotQueueSource? {
-        guard let value = try? JSONDecoder().decode(DotQueueSource.self, from: Data(self.storedSource.utf8))
-        else { return nil }
-        return DotQueueSource(
-            repository: value.repository,
-            branch: value.branch,
-            path: value.path,
-            hourlyMinute: value.hourlyMinute,
-            scheduleLink: value.scheduleLink)
+        DotQueueSource.saved(self.storedSource)
     }
 
     var body: some View {
@@ -142,7 +135,7 @@ private struct DotQueueView: View {
         if let snapshot, let fetchedAt {
             let status = snapshot.status(now: self.now, fetchedAt: fetchedAt, lastRequestFailed: self.failure != nil)
             VStack(alignment: .leading, spacing: 7) {
-                Label(Self.statusLabel(status), systemImage: Self.statusIcon(status))
+                Label(dotQueueText(status.localizedKey), systemImage: status.systemImage)
                     .font(.headline)
                 if status == .reserved, let active = snapshot.lease {
                     Text(verbatim: active.id).textSelection(.enabled)
@@ -230,28 +223,6 @@ private struct DotQueueView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-    }
-
-    private static func statusLabel(_ status: DotQueueSnapshot.Status) -> String {
-        switch status {
-        case .reserved: dotQueueText("dot_queue_reserved")
-        case .ready: dotQueueText("dot_queue_ready")
-        case .waiting: dotQueueText("dot_queue_waiting")
-        case .idle: dotQueueText("dot_queue_idle")
-        case .paused: dotQueueText("dot_queue_paused")
-        case .stale: dotQueueText("dot_queue_stale")
-        case .reconcile: dotQueueText("dot_queue_reconcile")
-        }
-    }
-
-    private static func statusIcon(_ status: DotQueueSnapshot.Status) -> String {
-        switch status {
-        case .reserved: "arrow.triangle.2.circlepath"
-        case .stale, .reconcile: "exclamationmark.triangle"
-        case .paused: "pause.circle"
-        case .ready, .waiting: "clock"
-        case .idle: "checkmark.circle"
-        }
     }
 
     private static func taskStatus(_ task: DotQueueSnapshot.QueueTask, snapshot: DotQueueSnapshot) -> String {

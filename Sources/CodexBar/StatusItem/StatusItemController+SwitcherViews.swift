@@ -4,6 +4,7 @@ import QuartzCore
 
 enum ProviderSwitcherSelection: Hashable {
     case overview
+    case dots
     case provider(ProviderInstanceID)
 }
 
@@ -50,6 +51,7 @@ final class ProviderSwitcherView: NSView {
         pluginProviders: [UserProviderPlugin] = [],
         selected: ProviderSwitcherSelection?,
         includesOverview: Bool,
+        includesDots: Bool = false,
         width: CGFloat,
         showsIcons: Bool,
         iconProvider: (UsageProvider) -> NSImage,
@@ -75,6 +77,14 @@ final class ProviderSwitcherView: NSView {
                 image: showsIcons ? Self.pluginSwitcherImage(plugin, iconProvider: pluginIconProvider) : nil,
                 title: plugin.manifest.name)
         })
+        if includesDots {
+            let image = showsIcons
+                ? NSImage(systemSymbolName: "point.3.connected.trianglepath.dotted", accessibilityDescription: "Dots")
+                : nil
+            image?.isTemplate = true
+            image?.size = NSSize(width: 16, height: 16)
+            segments.append(Segment(selection: .dots, image: image, title: "Dots"))
+        }
         if includesOverview {
             let overviewIcon = showsIcons ? Self.overviewIcon() : nil
             overviewIcon?.isTemplate = true
@@ -677,7 +687,7 @@ final class ProviderSwitcherView: NSView {
         switch selection {
         case let .provider(instanceID):
             self.weeklyRemainingProvider(instanceID)
-        case .overview:
+        case .overview, .dots:
             nil
         }
     }
@@ -1154,7 +1164,7 @@ extension ProviderSwitcherView {
             guard let provider = instanceID.firstPartyProvider else { return NSColor.secondaryLabelColor }
             let color = ProviderAccentPalette.color(for: provider)
             return NSColor(deviceRed: color.red, green: color.green, blue: color.blue, alpha: 1)
-        case .overview:
+        case .overview, .dots:
             return NSColor.secondaryLabelColor
         }
     }
