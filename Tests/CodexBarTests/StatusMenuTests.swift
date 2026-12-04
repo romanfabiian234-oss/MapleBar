@@ -76,6 +76,10 @@ struct StatusMenuTests {
             .sorted { $0.tag < $1.tag }
     }
 
+    private func switcherTitles(in menu: NSMenu) -> [String] {
+        (menu.items.first?.view as? ProviderSwitcherView)?._test_segmentTitles() ?? []
+    }
+
     private func representedIDs(in menu: NSMenu) -> [String] {
         menu.items.compactMap { $0.representedObject as? String }
     }
@@ -647,7 +651,8 @@ struct StatusMenuTests {
         controller.menuWillOpen(menu)
 
         let buttons = self.switcherButtons(in: menu)
-        #expect(buttons.count == store.enabledProvidersForDisplay().count + 1)
+        #expect(buttons.count == store.enabledProvidersForDisplay().count + 2)
+        #expect(self.switcherTitles(in: menu).last == "Dots")
         #expect(buttons.contains(where: { $0.tag == 0 }))
         #expect(buttons.first(where: { $0.state == .on })?.tag == 2)
     }
@@ -730,7 +735,8 @@ struct StatusMenuTests {
         controller.menuRefreshEnabledOverrideForTesting = true
 
         let initialButtons = self.switcherButtons(in: menu)
-        #expect(initialButtons.count == activeProviders.count)
+        #expect(initialButtons.count == activeProviders.count + 1)
+        #expect(self.switcherTitles(in: menu).last == "Dots")
 
         _ = settings.setMergedOverviewProviderSelection(
             provider: .codex,
@@ -741,7 +747,8 @@ struct StatusMenuTests {
         controller.menuWillOpen(menu)
 
         let updatedButtons = self.switcherButtons(in: menu)
-        #expect(updatedButtons.count == activeProviders.count + 1)
+        #expect(updatedButtons.count == activeProviders.count + 2)
+        #expect(self.switcherTitles(in: menu).last == "Dots")
     }
 
     @Test
@@ -1630,8 +1637,9 @@ extension StatusMenuTests {
 
         let ids = self.representedIDs(in: menu)
         let switcherButtons = self.switcherButtons(in: menu)
-        #expect(switcherButtons.count == store.enabledProvidersForDisplay().count)
-        #expect(switcherButtons.contains(where: { $0.title == "Overview" }) == false)
+        #expect(switcherButtons.count == store.enabledProvidersForDisplay().count + 1)
+        #expect(self.switcherTitles(in: menu).last == "Dots")
+        #expect(!self.switcherTitles(in: menu).contains("Overview"))
         #expect(switcherButtons.contains(where: { $0.state == .on && $0.tag == 0 }))
         #expect(ids.contains("menuCard"))
         #expect(ids.contains(where: { $0.hasPrefix("overviewRow-") }) == false)

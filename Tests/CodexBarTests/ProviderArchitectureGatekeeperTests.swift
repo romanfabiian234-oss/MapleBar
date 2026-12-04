@@ -2419,8 +2419,8 @@ struct ProviderArchitectureGatekeeperTests {
             anchor: "self.navigationResolvedProvider(enabledProviders: enabledProviders) ?? .codex",
             expectedProviderIDs: ["codex"],
             expectedReferenceCount: 2,
-            expectedReferenceFingerprint: ["codex@0", "codex@9"],
-            reason: "This exact app-runtime bridge coordinates provider-owned state through the shared controller."),
+            expectedReferenceFingerprint: ["codex@0", "codex@12"],
+            reason: "Keyboard navigation resolves and persists the Codex fallback for an empty overview; Dots has no provider."),
         AllowedProviderConstruct(
             path: "Sources/CodexBar/StatusItem/StatusItemController+ProviderNavigation.swift",
             anchor: "return .codex",

@@ -4,7 +4,81 @@ import Testing
 @testable import CodexBar
 
 @MainActor
+@Suite(.serialized)
 struct DotQueueSwitcherTests {
+    @Test(arguments: [false, true])
+    func `dots click preserves provider and overview preferences`(fromOverview: Bool) throws {
+        let fixture = try CodexWorkspacesNavigationFixture(userDefaults: InMemoryUserDefaults())
+        defer { fixture.cleanup() }
+        enableTestProviders([.codex, .claude], settings: fixture.settings)
+        fixture.settings.mergeIcons = true
+        fixture.settings.selectedMenuProvider = .claude
+        fixture.settings.mergedMenuLastSelectedWasOverview = fromOverview
+        let controller = fixture.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
+        controller.lastMenuProvider = .claude
+
+        #expect(controller.applyMenuSwitcherSelection(.dots) == nil)
+        #expect(controller.dotQueueTabSelected)
+        #expect(controller.lastMergedSwitcherSelection == .dots)
+        #expect(controller.selectedMenuProvider == .claude)
+        #expect(controller.lastMenuProvider == .claude)
+        #expect(fixture.settings.mergedMenuLastSelectedWasOverview == fromOverview)
+        #expect(controller.resolvedSwitcherSelection(
+            enabledProviders: [.codex, .claude], includesOverview: true) == .dots)
+
+        #expect(controller.applyMenuSwitcherSelection(.provider(.codex)) == .codex)
+        #expect(!controller.dotQueueTabSelected)
+        #expect(controller.selectedMenuProvider == .codex)
+        #expect(controller.lastMenuProvider == .codex)
+        #expect(!fixture.settings.mergedMenuLastSelectedWasOverview)
+
+        #expect(controller.applyMenuSwitcherSelection(.overview) == .codex)
+        #expect(!controller.dotQueueTabSelected)
+        #expect(controller.lastMergedSwitcherSelection == .overview)
+        #expect(controller.selectedMenuProvider == .codex)
+        #expect(controller.lastMenuProvider == .codex)
+        #expect(fixture.settings.mergedMenuLastSelectedWasOverview)
+    }
+
+    @Test(arguments: [false, true])
+    func `keyboard navigation includes dots without changing its remembered provider`(includesOverview: Bool) throws {
+        let fixture = try CodexWorkspacesNavigationFixture(userDefaults: InMemoryUserDefaults())
+        defer { fixture.cleanup() }
+        enableTestProviders([.codex, .claude], settings: fixture.settings)
+        fixture.settings.mergeIcons = true
+        fixture.settings.selectedMenuProvider = .claude
+        fixture.settings.mergedMenuLastSelectedWasOverview = false
+        for provider in [UsageProvider.codex, .claude] {
+            fixture.settings.setMergedOverviewProviderSelection(
+                provider: provider.instanceID,
+                isSelected: includesOverview,
+                activeProviders: [.codex, .claude])
+        }
+        let controller = fixture.makeController()
+        defer { controller.releaseStatusItemsForTesting() }
+        controller.lastMenuProvider = .claude
+        #expect(controller.includesOverviewTab(enabledProviders: [.codex, .claude]) == includesOverview)
+
+        controller.navigateProviderSwitcher(.next)
+        #expect(controller.dotQueueTabSelected)
+        #expect(controller.lastMergedSwitcherSelection == .dots)
+        #expect(controller.selectedMenuProvider == .claude)
+        #expect(controller.lastMenuProvider == .claude)
+        #expect(!fixture.settings.mergedMenuLastSelectedWasOverview)
+
+        controller.navigateProviderSwitcher(.previous)
+        #expect(!controller.dotQueueTabSelected)
+        #expect(controller.lastMergedSwitcherSelection == .provider(.claude))
+
+        controller.navigateProviderSwitcher(.next)
+        controller.navigateProviderSwitcher(.next)
+        #expect(!controller.dotQueueTabSelected)
+        #expect(controller.lastMergedSwitcherSelection == (includesOverview ? .overview : .provider(.codex)))
+        #expect(fixture.settings.mergedMenuLastSelectedWasOverview == includesOverview)
+        #expect(controller.selectedMenuProvider == (includesOverview ? .claude : .codex))
+    }
+
     @Test func dotsIsNativeSwitcherSegmentWithoutProviderQuota() {
         var lookedUp: [ProviderInstanceID] = []
         let view = ProviderSwitcherView(
